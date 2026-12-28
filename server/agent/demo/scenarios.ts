@@ -260,7 +260,7 @@ const todoFilterPatch: ScenarioPatch = {
       unverified: ['The filter state is not persisted: a refresh goes back to "All"', 'Not done: counts per filter view'],
     },
   },
-  expected: expectedOf('111dd1ada3909e627abef964c7d903eb2eec0bdb59e546d4735d3031a06b166e', todoFilterVerification),
+  expected: expectedOf('4615e69f6a2a7eb25c8a4374a2ea803820778909ea55b13124ebcfde711ab555', todoFilterVerification),
 }
 
 function makeTodo(): Scenario {
@@ -470,7 +470,7 @@ function makeTodo(): Scenario {
         unverified: ['Not done: due dates, reminders, tags and reordering — out of scope by the spec', 'Suggested next: try the built-in edit "add a filter: all / active / done", which ships Version 2 as a patch'],
       },
     },
-    expected: expectedOf('b038ba9341253e727f48a0ed6a47a3ea6719f8efe9a7a98097b70634ebddd885', todoVerification),
+    expected: expectedOf('e941e394a579f8521c44ab317f20e017372cc32cccb7153a7be3bc4653aa08fc', todoVerification),
     patches: [todoFilterPatch],
     race: {
       files: todoReactRaceFiles,
@@ -685,7 +685,7 @@ const pomodoroDurationPatch: ScenarioPatch = {
       unverified: ['The chosen duration is not persisted: a refresh goes back to 25 minutes', 'Not done: a custom duration input'],
     },
   },
-  expected: expectedOf('44181caebb217ca057a99a2de1227a0581a58e739aec9b8cb79e7d3a8ecdceec', pomodoroDurationVerification),
+  expected: expectedOf('37de69929858795dcd399abcb214641a0e0580b5485778da51aa8a6204b2f49b', pomodoroDurationVerification),
 }
 
 function makePomodoro(): Scenario {
@@ -885,7 +885,7 @@ function makePomodoro(): Scenario {
         unverified: ['Not done: break rotation, sound alerts and history charts — out of scope by the spec', 'A full 25-minute run was not measured (verification uses "Complete one" instead of waiting); suggested next: try the built-in edit "pick a duration of 15, 25 or 5 minutes"'],
       },
     },
-    expected: expectedOf('ec73cc01d89dd97b0f82920f3ed8bbf1fc9b9f1fbc009a5fc873ce1f60821ce2', pomodoroVerification),
+    expected: expectedOf('71655a2122c2dc3084b46b77c5d42c3c642e481a63ea03590ad926685dbcaa43', pomodoroVerification),
     patches: [pomodoroDurationPatch],
   }
 }
@@ -1009,7 +1009,7 @@ const habitWeekRatePatch: ScenarioPatch = {
       unverified: ['The rate counts today\'s check-ins over all habits, not a strict per-day week total — ask for one if you need that', 'Not done: a weekly view with per-day columns'],
     },
   },
-  expected: expectedOf('63aac09c06aaedceac0211b5dc10f41d98d050626599d0e6974d5c1b89d63d6c', habitWeekRateVerification),
+  expected: expectedOf('ea7fc9a46a86ad10f2c7e7388180b71e45d2a8e826615af2f32a98b8588d9eeb', habitWeekRateVerification),
 }
 
 function makeHabit(): Scenario {
@@ -1207,7 +1207,7 @@ function makeHabit(): Scenario {
         unverified: ['Not done: weekly/monthly views and reminders — out of scope by the spec', 'Streak math is a simple calendar-day count; year and month boundaries were not specifically tested. Suggested next: try the built-in edit "add a week completion rate"'],
       },
     },
-    expected: expectedOf('bf5fd233286fece5d938b1c2ad5dffeb05d403f484792b82d84d700d2e39d5e5', habitVerification),
+    expected: expectedOf('31aa83d003218e4ce11233c67fc9589c0ce9b2c30c82b03dda8101f5af3805d1', habitVerification),
     patches: [habitWeekRatePatch],
   }
 }

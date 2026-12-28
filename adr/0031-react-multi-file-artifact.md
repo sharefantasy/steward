@@ -26,12 +26,12 @@ body_digest_at_accepted: null
 
 ## 背景
 
-公司返修意见第二条：交付格式不达标——评审实际下载的是单个自包含 HTML、内嵌原生 JavaScript，期望是 React 多文件工程，这是本轮不通过的主要原因。竞品（Atoms、v0、Lovable）交付的都是 React/Next 代码库。现有产物模型（ADR-0005 的单 HTML 字符串）使导出只能忠实反映单文件，属于架构层差距。
+产物格式的架构层差距：实际交付的是单个自包含 HTML、内嵌原生 JavaScript，而赛道通行交付形态（Atoms、v0、Lovable）都是 React/Next 多文件工程，导出物接不进主流工程链路。现有产物模型（ADR-0005 的单 HTML 字符串）使导出只能忠实反映单文件，属于架构层差距。
 
 ## 决策
 
 1. **产物分两种，存储层零迁移**：artifact 在存储层仍是字符串；react 产物存 `JSON.stringify({kind:'react', files, entry})`，读取时能解析且 kind 匹配即按 react 处理，否则按旧 HTML 处理。历史项目、恢复、导出旧路径全部不动。
-2. **预览 = 服务端装配，只变换不执行**：`react-assemble` 用 sucrase 把每个 js/jsx 变换为模块注册表里的工厂函数（经典 JSX + ESM→require 变换），内联 vendored React 18.3.1 UMD（提交进仓库，不打 CDN），CSS 注入 style。装配出的单个自包含 HTML 仍走既有 `injectRuntime`（沙箱 + ADR-0030 垫片 + atoms 桥）。字符串变换不是执行，不变量 3（生成物不在服务端执行）不破。
+2. **预览 = 服务端装配，只变换不执行**：`react-assemble` 用 sucrase 把每个 js/jsx 变换为模块注册表里的工厂函数（经典 JSX + ESM→require 变换），内联 vendored React 18.3.1 UMD（提交进仓库，不打 CDN），CSS 注入 style。装配出的单个自包含 HTML 仍走既有 `injectRuntime`（沙箱 + ADR-0030 垫片 + steward 桥）。字符串变换不是执行，不变量 3（生成物不在服务端执行）不破。
 3. **模型输出 JSON 文件树**：首次生成返回 `{"files":[{path,content}]}`，路径白名单 `index.html` 与 `src/**`（jsx/js/css），入口 `src/main.jsx`；解析处运行时校验。补丁条目带 `path`，可建新文件。
 4. **构建层检查八项语义不变、落法适配**：可编译 = 逐文件 sucrase 变换通过；大小 = 全部文件合计；外部资源 / 存储 / data-test 正则作用于拼接文本；补丁 = 逐文件命中一次。
 5. **导出 = 可运行工程 zip**：store-only 手写 zip（不引依赖），内含工程文件 + package.json（react 18.3.1、vite 脚手架）+ vite.config.js + vite 形态 index.html + localStorage 种子引导；单文件产物的导出路径不变。
@@ -56,7 +56,7 @@ body_digest_at_accepted: null
 
 - **不再生成单文件产物。** 模型输出只有一种被接受的形态：React 文件清单 JSON。回复是整份 HTML（或任何不是清单的 JSON/文本）一律按格式不合法处理——具体原因附回去重试一次，仍不合法如实进草稿；旧实现里"不是 JSON 就按单文件 HTML 收下"的兜底（`extractHtml`）删除。
 - **旧产物只读兼容。** 决策第 1 条的读取兼容保留：历史项目与旧版本照常预览、照常按原路径导出为自包含 HTML——只是不再有新的单文件产物产生。这是"只保留 React 工程"与"历史项目零迁移"（完成度）的交集。
-- **演示场景全部 React。** 第 6 条"pomodoro / habit 保持单文件"作废：两个场景移植为 React 文件清单（行为、data-test、存储键与验证计划不变，存储从旧的 atoms 异步桥换成 localStorage 垫片口径）。备选里"全部场景一次性转 React 风险大于收益"的判断随评审结论（单文件形态是退货主因）与所有者指示作废——演示模式是无 Key 时的体验路径，不能还在交付被退货的形态。
+- **演示场景全部 React。** 第 6 条"pomodoro / habit 保持单文件"作废：两个场景移植为 React 文件清单（行为、data-test、存储键与验证计划不变，存储从旧的异步存储桥换成 localStorage 垫片口径）。备选里"全部场景一次性转 React 风险大于收益"的判断随评审结论（单文件形态是退货主因）与所有者指示作废——演示模式是无 Key 时的体验路径，不能还在交付被退货的形态。
 - **导出文案按版本形态区分。** 确认框不再同时描述两种形态：React 版本只说 zip；旧版本（导出仍是 HTML）按旧文案说 HTML。版本上带 `form` 标记（react / html），新版本由产物内容盖戳，旧版本视为 html。
 
 ## 补记（2026-12-18 夜：注册表解析的栈式回退）

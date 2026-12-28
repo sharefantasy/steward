@@ -13,7 +13,7 @@ scope: [product]
 evidence_refs:
   - path: docs/design/use-cases.md
     note: "§6.2 追加一句话的时序，§9 没选的做法与代价，BR-11"
-  - path: docs/design/atoms-feature-comparison.md
+  - path: docs/competitive/atoms-feature-comparison.md
     note: "§2.3 聊天问答，§4 缺口一"
   - path: docs/design/ui-design.md
     note: "§4.4 回答卡片，§9 回答卡片的文案"

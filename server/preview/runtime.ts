@@ -1,4 +1,4 @@
-// 职责：向生成物 HTML 注入一段纯浏览器运行时——存储桥（window.atoms）与行为层验证驱动。
+// 职责：向生成物 HTML 注入一段纯浏览器运行时——存储桥（window.steward）与行为层验证驱动。
 // 对应的决策：ADR-0005（单进程与本地存储，数据经父页面落库）、ADR-0008（流水线固定，沙箱只执行动作）。
 // 与 Atoms 的取舍：生成物是单文件、无云端后端；执行只在浏览器的沙箱 iframe 里，服务端只做字符串拼接。
 
@@ -6,11 +6,11 @@
  * 注入的浏览器运行时（ES2018，无构建、无依赖）。
  * 约束：源码里不得出现 "</script>" 字样（它会被原样塞进 <script> 标签），
  * 也不得使用模板字符串（写成 TS 模板字面量，内部一律用字符串拼接）。
- * 读取 window.__ATOMS_BOOT__（由 injectRuntime 注入的引导行）获得 projectId / ref / mode。
+ * 读取 window.__STEWARD_BOOT__（由 injectRuntime 注入的引导行）获得 projectId / ref / mode。
  */
 export const RUNTIME_SOURCE = `(function () {
   'use strict';
-  var boot = window.__ATOMS_BOOT__ || {};
+  var boot = window.__STEWARD_BOOT__ || {};
   var MODE = boot.mode === 'verify' ? 'verify' : 'preview';
   var SCOPE = MODE === 'verify' ? 'verify' : 'app';
   var IN_IFRAME = false;
@@ -42,7 +42,7 @@ export const RUNTIME_SOURCE = `(function () {
       seq += 1;
       var id = seq;
       pending[id] = { resolve: resolve, reject: reject };
-      post({ atoms: op, id: id, key: key, value: value, scope: SCOPE });
+      post({ steward: op, id: id, key: key, value: value, scope: SCOPE });
       setTimeout(function () {
         if (pending[id]) {
           delete pending[id];
@@ -52,7 +52,7 @@ export const RUNTIME_SOURCE = `(function () {
     });
   }
 
-  window.atoms = {
+  window.steward = {
     mode: MODE,
     get: function (key) { return call('get', key == null ? '' : String(key)); },
     set: function (key, value) { return call('set', key == null ? '' : String(key), value == null ? '' : String(value)); },
@@ -62,7 +62,7 @@ export const RUNTIME_SOURCE = `(function () {
   // localStorage 垫片（ADR-0030）：沙箱没有同源，原生 localStorage 访问即抛错；生成物就写标准 API，
   // 平台垫实现——读走注入的快照（同步），写更新内存并异步经存储桥落库（按项目、按验证前缀隔离）。
   var lsData = {};
-  var snap = window.__ATOMS_DATA__;
+  var snap = window.__STEWARD_DATA__;
   if (snap && typeof snap === 'object') {
     for (var sk in snap) {
       if (Object.prototype.hasOwnProperty.call(snap, sk) && typeof snap[sk] === 'string') lsData[sk] = snap[sk];
@@ -123,7 +123,7 @@ export const RUNTIME_SOURCE = `(function () {
   };
   try {
     Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, value: lsShim });
-  } catch (e) { /* 极老的环境定义不了就算了，window.atoms 仍可用 */ }
+  } catch (e) { /* 极老的环境定义不了就算了，window.steward 仍可用 */ }
 
   // 捕获脚本报错（error 与 unhandledrejection），累计进 errors，随下一轮 result 一并回报。
   window.addEventListener('error', function (e) {
@@ -138,7 +138,7 @@ export const RUNTIME_SOURCE = `(function () {
     addError('未处理的 Promise 拒绝：' + msg);
   });
 
-  function announceReady() { post({ atoms: 'ready' }); }
+  function announceReady() { post({ steward: 'ready' }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', announceReady);
   else announceReady();
 
@@ -288,7 +288,7 @@ export const RUNTIME_SOURCE = `(function () {
   // 按顺序执行一组动作；任何一步失败立即停止。回复后清空这一轮累计的脚本报错。
   async function runAll(id, steps) {
     if (running) {
-      post({ atoms: 'result', id: id, ok: false, error: '上一轮验证还没执行完', errors: [] });
+      post({ steward: 'result', id: id, ok: false, error: '上一轮验证还没执行完', errors: [] });
       return;
     }
     running = true;
@@ -307,13 +307,13 @@ export const RUNTIME_SOURCE = `(function () {
     var round = errors.slice();
     errors.length = 0;
     running = false;
-    post({ atoms: 'result', id: id, ok: ok, error: error, errors: round });
+    post({ steward: 'result', id: id, ok: ok, error: error, errors: round });
   }
 
   window.addEventListener('message', function (ev) {
     var data = ev.data;
     if (!data || typeof data !== 'object') return;
-    var kind = data.atoms;
+    var kind = data.steward;
     if (kind === 'value' || kind === 'saved') {
       var waiter = data.id != null ? pending[data.id] : null;
       if (!waiter) return;
@@ -340,7 +340,7 @@ export const RUNTIME_SOURCE = `(function () {
 function bootLine(opts: { projectId: string; ref: string; mode: 'preview' | 'verify'; snapshot?: Record<string, string> }): string {
   const json = JSON.stringify({ projectId: opts.projectId, ref: opts.ref, mode: opts.mode }).replace(/</g, '\\u003c')
   const snap = JSON.stringify(opts.snapshot ?? {}).replace(/</g, '\\u003c')
-  return `window.__ATOMS_BOOT__=${json};\nwindow.__ATOMS_DATA__=${snap};\n`
+  return `window.__STEWARD_BOOT__=${json};\nwindow.__STEWARD_DATA__=${snap};\n`
 }
 
 /**

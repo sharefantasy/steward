@@ -42,7 +42,7 @@ const SRC_APP_JSX_SRC = [
   "const MARKS = { idle: '○', running: '●', paused: '◐' };",
   "",
   "function modeOf() {",
-  "  return (window.atoms && window.atoms.mode) || 'preview';",
+  "  return (window.steward && window.steward.mode) || 'preview';",
   "}",
   "function hasStore() {",
   "  try { return !!window.localStorage && typeof window.localStorage.getItem === 'function'; } catch (e) { return false; }",

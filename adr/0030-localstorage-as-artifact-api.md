@@ -28,19 +28,19 @@ body_digest_at_accepted: null
 
 评审返回的修改诉求第三条：「待办未验收通过——从草稿继续后，平台仍未通过『刷新后保留已完成任务』的校验，最终未生成正式版本」。所有者裁定该条包含两层：生成物必须自己具备「刷新后还在」的持久化能力；平台的恢复机制要能把偶发不通过救回出版本（后者已由 ADR-0029 处理）。
 
-ADR-0017 时代的契约是：沙箱运行时注入 `window.atoms` 存储桥（异步、经父页面落库），提示词教模型用它，构建层检查拦截 `localStorage`。实测这个契约在输：模型天然高频直接写 `localStorage`（记录在案的头部失败类），沙箱无同源、访问即抛 `SecurityError`，任务存不上、刷新必丢；拦截又把这类生成物推进修复循环，叠加编辑轮预算，版本出不来。
+ADR-0017 时代的契约是：沙箱运行时注入 `window.steward` 存储桥（异步、经父页面落库），提示词教模型用它，构建层检查拦截 `localStorage`。实测这个契约在输：模型天然高频直接写 `localStorage`（记录在案的头部失败类），沙箱无同源、访问即抛 `SecurityError`，任务存不上、刷新必丢；拦截又把这类生成物推进修复循环，叠加编辑轮预算，版本出不来。
 
 ## 决策
 
 1. 生成物的持久化契约改为**标准 Web API `localStorage`**（`getItem/setItem/removeItem/clear`）。提示词不再教私有桥 API；构建层检查不再拦 `localStorage`（`sessionStorage`/`indexedDB` 仍拦）。
-2. 平台在沙箱运行时里**垫实现**：取生成物时按模式注入数据快照（`__ATOMS_DATA__`：preview 取无前缀键、verify 取 `verify:` 键去前缀，上限 256 KB、超限退化空快照）；垫片 `getItem` 同步读内存、写操作更新内存并异步经既有存储桥通道落库（按项目、按验证前缀隔离）。`Object.defineProperty(window, 'localStorage', …)` 在沙箱里遮住会抛错的原型访问器。
-3. `window.atoms` 桥保留不删：历史版本生成物继续工作，导出组装器对两种写法都可垫。
+2. 平台在沙箱运行时里**垫实现**：取生成物时按模式注入数据快照（`__STEWARD_DATA__`：preview 取无前缀键、verify 取 `verify:` 键去前缀，上限 256 KB、超限退化空快照）；垫片 `getItem` 同步读内存、写操作更新内存并异步经既有存储桥通道落库（按项目、按验证前缀隔离）。`Object.defineProperty(window, 'localStorage', …)` 在沙箱里遮住会抛错的原型访问器。
+3. `window.steward` 桥保留不删：历史版本生成物继续工作，导出组装器对两种写法都可垫。
 4. 沙箱权限不变（仍无 `allow-same-origin`）：项目间隔离、验证清场、按项目落库、导出离线四条性质全部保留。
 
 ## 被否的候选
 
 - **放宽沙箱 `allow-same-origin` 让 localStorage 原生可用**：所有项目共享同一源同一存储，键互相踩；验证器无法按前缀清场；放弃（要隔离就得垫，垫了不如直接把 API 立成标准）。
-- **继续教模型用 `window.atoms` 并拦截 localStorage**：实测失败率高的对抗式教学；且 React 多文件工程（ADR-0031）里组件的自然写法仍是 localStorage；放弃。
+- **继续教模型用 `window.steward` 并拦截 localStorage**：实测失败率高的对抗式教学；且 React 多文件工程（ADR-0031）里组件的自然写法仍是 localStorage；放弃。
 - **sessionStorage / indexedDB 一并垫**：无需求（前者语义就不是持久化，后者复杂度高）；不垫也不放行。
 
 ## 补记（2026-12-18）

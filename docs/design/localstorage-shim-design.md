@@ -5,9 +5,9 @@
 
 ## 1. 一页纸
 
-- **问题**：平台为沙箱里的生成物提供了存储桥（`window.atoms.get/set/remove`，ADR-0017），提示词教模型用它、构建层检查拦 `localStorage`；但模型天然高频直接写 `localStorage`——沙箱无同源、访问即抛错，任务存不上，刷新必丢；拦截又把这类生成物推进修复循环，叠加编辑轮预算不足，版本永远出不来（评审实测到的现象）。
+- **问题**：平台为沙箱里的生成物提供了存储桥（`window.steward.get/set/remove`，ADR-0017），提示词教模型用它、构建层检查拦 `localStorage`；但模型天然高频直接写 `localStorage`——沙箱无同源、访问即抛错，任务存不上，刷新必丢；拦截又把这类生成物推进修复循环，叠加编辑轮预算不足，版本永远出不来（评审实测到的现象）。
 - **方案**：把契约翻转过来——**生成物就写标准 `localStorage`，平台在沙箱运行时里垫实现**：取生成物时注入该项目的数据快照（同步读），写入更新内存并异步走既有存储桥落库（按项目、按 `verify:` 前缀隔离），刷新后快照重新注入、数据还原。提示词与构建层检查同步翻转。
-- **不改变的**：沙箱权限（仍无 `allow-same-origin`，项目间隔离与验证清场照旧）、存储桥 `window.atoms` 继续可用、数据落库的位置与格式、导出的离线语义。
+- **不改变的**：沙箱权限（仍无 `allow-same-origin`，项目间隔离与验证清场照旧）、存储桥 `window.steward` 继续可用、数据落库的位置与格式、导出的离线语义。
 
 ## 2. 为什么要做
 
@@ -20,7 +20,7 @@
 ```mermaid
 flowchart LR
     subgraph SRV["服务端（只拼接，不执行）"]
-        A["取生成物"] --> B["注入运行时<br/>+ 数据快照 __ATOMS_DATA__"]
+        A["取生成物"] --> B["注入运行时<br/>+ 数据快照 __STEWARD_DATA__"]
     end
     B --> C["沙箱 iframe"]
     subgraph C0["生成物代码"]
@@ -31,14 +31,14 @@ flowchart LR
     end
     D --> E
     E -- "setItem/removeItem 异步写透" --> F["既有存储桥通道<br/>（按项目落库 · verify: 前缀）"]
-    E -- "读：启动时快照种子" --> G["__ATOMS_DATA__<br/>preview=无前缀键 · verify=verify: 键去前缀"]
+    E -- "读：启动时快照种子" --> G["__STEWARD_DATA__<br/>preview=无前缀键 · verify=verify: 键去前缀"]
 ```
 
 ### 3.1 运行时垫片（`server/preview/runtime.ts`）
 
 - 在生成物代码之前，用 `Object.defineProperty(window, 'localStorage', …)` 安装垫片（实例属性可遮住原型上会抛错的访问器，沙箱内成立）。
 - `getItem` 同步读内存表；`setItem`/`removeItem`/`clear` 更新内存后**异步**经既有 `call()` 通道发 `set/del`（复用父页面的在途跟踪与超时；拒绝时计入运行时错误上报，验证可见）。`key(i)`/`length` 按内存表实现。（2026-12-18 补记：**同一个键的写串行**——一次只有一个写在路上，未上路的写合并成最新一条，上一个写收到回复后才发下一条。并发写同一个键没有顺序保证，旧值后落会让刷新读到旧值、验证把正确的应用判成不通过，冷启动时最容易复现；对抗性单元测试锁定。）
-- 内存表的种子：`window.__ATOMS_DATA__`（注入时随引导行一起写入）；快照按模式取键——preview 取无前缀键，verify 取 `verify:` 键并去前缀（应用看到的键名一致）。
+- 内存表的种子：`window.__STEWARD_DATA__`（注入时随引导行一起写入）；快照按模式取键——preview 取无前缀键，verify 取 `verify:` 键并去前缀（应用看到的键名一致）。
 - 快照上限 256 KB：超限时注入空快照（写仍落库、下一轮刷新可还原），不阻塞页面。
 
 ### 3.2 服务端（`platform.readArtifactHtml`）
@@ -47,7 +47,7 @@ flowchart LR
 
 ### 3.3 规则翻转
 
-- `prompts/rules/artifact.md`：持久化改为「就写 `localStorage.getItem/setItem`，平台保证刷新后还在；不要 `sessionStorage`/`indexedDB`」；`window.atoms` 一段保留（历史版本的应用仍在用，导出与旧物兼容）。
+- `prompts/rules/artifact.md`：持久化改为「就写 `localStorage.getItem/setItem`，平台保证刷新后还在；不要 `sessionStorage`/`indexedDB`」；`window.steward` 一段保留（历史版本的应用仍在用，导出与旧物兼容）。
 - `build-check.ts`：拦截正则去掉 `localStorage`，保留 `sessionStorage|indexedDB`。
 
 ### 3.4 导出
@@ -56,7 +56,7 @@ flowchart LR
 
 ### 3.5 演示与预置
 
-- 待办清单演示场景的生成物改写为 localStorage 版（原先走 `window.atoms`），端到端从此走垫片路径；其余场景不动（两种写法并存 = 旧物兼容的活样本）。
+- 待办清单演示场景的生成物改写为 localStorage 版（原先走 `window.steward`），端到端从此走垫片路径；其余场景不动（两种写法并存 = 旧物兼容的活样本）。
 
 ## 4. 预登记完成标准
 
@@ -65,7 +65,7 @@ flowchart LR
 | LS-1 | 演示待办：勾完成任务 → 刷新页面 → 已完成状态保留（e2e） |
 | LS-2 | 验证模式下垫片读写都落在 `verify:` 前缀、清场照旧（app-verifier 单测不变绿即覆盖） |
 | LS-3 | 构建层检查不再拦 `localStorage`、仍拦 `sessionStorage`（单测） |
-| LS-4 | 旧写法 `window.atoms` 的生成物行为不变（preview-runtime 单测 + 既有 e2e） |
+| LS-4 | 旧写法 `window.steward` 的生成物行为不变（preview-runtime 单测 + 既有 e2e） |
 | LS-5 | 快照按模式取键：preview=无前缀、verify=去前缀；超限退化空快照（平台单测） |
 | LS-6 | 真实模型：待办全路径（生成 → 勾选 → 刷新保留 → 出版本）线上实测通过 |
 
@@ -73,7 +73,7 @@ flowchart LR
 
 | 层 | 用例 |
 |---|---|
-| 单元（平台） | readArtifactHtml 注入的 `__ATOMS_DATA__` 按模式取键；超限注入空快照 |
+| 单元（平台） | readArtifactHtml 注入的 `__STEWARD_DATA__` 按模式取键；超限注入空快照 |
 | 单元（运行时） | 既有 preview-runtime 测试全绿；新增垫片存在性与 `sessionStorage` 未垫 |
 | 单元（构建检查） | localStorage 不再报、sessionStorage 仍报 |
 | e2e | 待办演示改造后，刷新持久化断言走垫片路径（e2e-08 形态复用） |

@@ -9,7 +9,7 @@ import enStream from '~/i18n/en/stream'
 
 type Dict = Record<string, string>
 
-const STORAGE_KEY = 'atoms.lang'
+const STORAGE_KEY = 'steward.lang'
 
 const dicts: Record<Language, Dict> = {
   zh: { ...zhShell, ...zhStream },

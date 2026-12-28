@@ -13,7 +13,7 @@ scope: [product, process]
 evidence_refs:
   - path: docs/README.md
     note: "「竞争格局与差异化」一节取代原「与 Atoms 的关系」"
-  - path: docs/design/atoms-feature-comparison.md
+  - path: docs/competitive/atoms-feature-comparison.md
     note: "以 Atoms 为主要竞品的逐项对照"
   - path: AGENTS.md
     note: "§1 竞争格局、§7 留痕三节"
@@ -24,7 +24,7 @@ body_digest_at_accepted: null
 
 ## 背景
 
-产品走到可交付状态后回看定位：此前的公开文档把 Atoms 写成"参考对象"（界面骨架、流程与文案"向它对齐"），设计文档的固定一节也叫"与 Atoms 的取舍"。这把叙事锚在了别人身上：讲的是"我们简化了它什么"，而不是"我们是谁、凭什么赢"。仓库所有者在 2026-12-17 提出两点：产品故事要更圆润（此前工程叙事强、产品叙事弱）；主要文档改为**自研启动**的口径，Atoms 只作为一个竞品出现。
+产品走到可交付状态后回看定位：此前的公开文档把 Atoms 写成"参考对象"（起步阶段拿它当标尺对照过界面骨架、流程与文案），设计文档的固定一节也叫"与 Atoms 的取舍"。这把叙事锚在了别人身上：讲的是"我们简化了它什么"，而不是"我们是谁、凭什么赢"。仓库所有者在 2026-12-17 提出两点：产品故事要更圆润（此前工程叙事强、产品叙事弱）；主要文档改为**自研启动**的口径，Atoms 只作为一个竞品出现。
 
 ## 决策
 

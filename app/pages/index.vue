@@ -109,7 +109,7 @@ const manageError = ref<string | null>(null)
 
 function loadCollapsed(): void {
   try {
-    recentCollapsed.value = localStorage.getItem('atoms.recentCollapsed') === '1'
+    recentCollapsed.value = localStorage.getItem('steward.recentCollapsed') === '1'
   } catch {
     // 隐私模式下读不到，按展开处理
   }
@@ -118,7 +118,7 @@ function loadCollapsed(): void {
 function toggleCollapsed(): void {
   recentCollapsed.value = !recentCollapsed.value
   try {
-    localStorage.setItem('atoms.recentCollapsed', recentCollapsed.value ? '1' : '0')
+    localStorage.setItem('steward.recentCollapsed', recentCollapsed.value ? '1' : '0')
   } catch {
     // 写不进去就只对这一轮生效
   }
@@ -191,7 +191,7 @@ const modeLabel = computed<Record<Mode, string>>(() => ({
     <ShellAppHeader>
       <span class="inline-flex items-center gap-2 font-semibold">
         <UIcon name="i-lucide-sparkles" class="size-4 text-primary" />
-        {{ 'Atoms Demo' }}
+        {{ 'Steward' }}
       </span>
       <template #right>
         <ShellModelStatusLine />

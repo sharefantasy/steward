@@ -11,7 +11,7 @@
 - **上线一条命令。** 开发机上 `npm run deploy`：构建、传输、合并服务器环境变量文件、拉起、健康检查一次完成；重复执行即升级，`-- rollback` 回滚（ADR-0025，命令与环境变量表见[仓库 README](../../README.md)的「部署」一节）。
 - **构建在开发机做。** 部署服务器拉不到基础镜像，也不便修改守护进程配置；镜像经 SSH 整包送过去（ADR-0024）。
 - **入口不缓冲。** 事件流是长连接：应用已带 `X-Accel-Buffering: no`，入口网关不缓冲响应，线上实测卡片逐张实时出现。
-- **挂在子路径下，不占域根。** 应用整体挂在网关的某个子路径（如 `/atoms`）后面：前缀在构建期烧进镜像，页面、静态资源与接口都在该前缀之下；网关按 `PathPrefix` 路由，不用 Host 规则占用整个域根，根路径留给机器上已有的服务（2026-12-17 晚启用，见 §5 补记）。
+- **挂在子路径下，不占域根。** 应用整体挂在网关的某个子路径（如 `/steward`）后面：前缀在构建期烧进镜像，页面、静态资源与接口都在该前缀之下；网关按 `PathPrefix` 路由，不用 Host 规则占用整个域根，根路径留给机器上已有的服务（2026-12-17 晚启用，见 §5 补记）。
 - **部署机信息不入库。** 仓库里的部署代码（Dockerfile 与 compose 文件）都是参数化的，不含部署机的地址、路径与配置；在线链接随交付提供，不写进公开仓库。
 
 ## 2. 部署架构与访问链路
@@ -41,7 +41,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     U["浏览器<br/>无痕窗口 / 手机流量"] -->|"80 / 443"| T["入口网关（已有）<br/>按子路径路由（PathPrefix）"]
-    T -->|"http://<访问地址>/atoms/"| C["应用容器 :3000<br/>只映射到宿主机回环<br/>整站烧在 /atoms 前缀下"]
+    T -->|"http://<访问地址>/steward/"| C["应用容器 :3000<br/>只映射到宿主机回环<br/>整站烧在 /steward 前缀下"]
     C -->|"页面 · 静态资源 · 生成物 HTML"| U
     C -->|"SSE 事件流（长连接，不缓冲）"| U
     C -->|"接口：项目 · 应用数据"| U
@@ -55,7 +55,7 @@ flowchart LR
 |---|---|
 | 服务器 | 一台 Linux 云服务器（2 核、2 GB 即可；实测容器内存峰值不到 100 MB）；安装 Docker 与 compose 插件 |
 | 出网 | 服务器要能访问模型接口；**不需要**能访问 Docker Hub 与 npm（构建都在开发机） |
-| 入口 | 80/443 上的反向代理；已有 Traefik（docker provider）时用 `compose.traefik.yaml` 叠加，服务以子路径路由（`PathPrefix`）挂进它的网络，应用整体住在 `ATOMS_BASE_PATH`（如 `/atoms`）之下、不占域根；没有 Traefik 时 compose 默认把 3000 映射到宿主机回环，再由任意反代转发（转发到子路径时同样先设 `ATOMS_BASE_PATH` 再构建） |
+| 入口 | 80/443 上的反向代理；已有 Traefik（docker provider）时用 `compose.traefik.yaml` 叠加，服务以子路径路由（`PathPrefix`）挂进它的网络，应用整体住在 `STEWARD_BASE_PATH`（如 `/steward`）之下、不占域根；没有 Traefik 时 compose 默认把 3000 映射到宿主机回环，再由任意反代转发（转发到子路径时同样先设 `STEWARD_BASE_PATH` 再构建） |
 | 开发机 | Docker（构建镜像）、能 SSH 到服务器；部署由参数化脚本驱动（`npm run deploy`），机器细节只用环境变量指定、不入仓库（ADR-0025） |
 | 模型 | Key 一个；没有 Key 时是演示模式，一样能走通全流程 |
 
@@ -75,7 +75,7 @@ npm run build            # 生产构建 → .output/
 npm start                # 生产启动：http://localhost:3000
 ```
 
-开发服务已经在 3000 端口跑着时，生产构建另指一个端口和数据目录——两个进程不要写同一个数据目录，例如 `PORT=3001 ATOMS_DATA_DIR=./data-local HOST=127.0.0.1 npm start`（`HOST=127.0.0.1` 表示只监听本机）。
+开发服务已经在 3000 端口跑着时，生产构建另指一个端口和数据目录——两个进程不要写同一个数据目录，例如 `PORT=3001 STEWARD_DATA_DIR=./data-local HOST=127.0.0.1 npm start`（`HOST=127.0.0.1` 表示只监听本机）。
 
 ## 5. 上线步骤
 
@@ -85,9 +85,9 @@ npm start                # 生产启动：http://localhost:3000
 
 | 步 | 做什么 | 检查 |
 |---|---|---|
-| 1 | 开发机构建镜像：`docker build -t atoms-demo:<标签> .`（多阶段，构建上下文由 `.dockerignore` 收窄到约 1 MB） | `docker image inspect atoms-demo:<标签>` 存在，`Config.User` 是 `node` |
+| 1 | 开发机构建镜像：`docker build -t steward:<标签> .`（多阶段，构建上下文由 `.dockerignore` 收窄到约 1 MB） | `docker image inspect steward:<标签>` 存在，`Config.User` 是 `node` |
 | 2 | 送到服务器：`docker save \| gzip \| ssh <机> 'gunzip -c \| docker load'`（实测 266 MB、约 21 秒） | 服务器 `docker images` 看到镜像 |
-| 3 | 服务器建部署目录：两个 compose 文件传上去；`.env` 从 `.env.example` 复制、填 `MODEL_API_KEY`，再加部署变量（`COMPOSE_FILE`、`ATOMS_IMAGE`、`ATOMS_BASE_PATH`、`TRAEFIK_NETWORK`）；`chmod 600` | `ls -l` 权限 600；`docker compose config` 能解析 |
+| 3 | 服务器建部署目录：两个 compose 文件传上去；`.env` 从 `.env.example` 复制、填 `MODEL_API_KEY`，再加部署变量（`COMPOSE_FILE`、`STEWARD_IMAGE`、`STEWARD_BASE_PATH`、`TRAEFIK_NETWORK`）；`chmod 600` | `ls -l` 权限 600；`docker compose config` 能解析 |
 | 4 | `docker compose up -d` | `docker compose ps` 为 healthy；`curl 127.0.0.1:3000<子路径>/api/model-status` 返回 `ready`（配了 Key）或 `demo`（没配） |
 | 5 | 入口路由（已有 Traefik 时）：`compose.traefik.yaml` 把服务接进网关的网络，路由 `PathPrefix(<子路径>)`，不做 StripPrefix（前缀已烧进镜像），不占用域根 | 浏览器打开 `http://<访问地址><子路径>/`；新建一个项目，看卡片是否逐张实时出现 |
 | 6 | 配每日备份（§6） | 第二天备份目录里有新文件 |
@@ -95,15 +95,15 @@ npm start                # 生产启动：http://localhost:3000
 ```yaml
 # compose.yaml 的要点（完整文件在仓库根目录）
 services:
-  atoms-demo:
-    image: ${ATOMS_IMAGE:-atoms-demo:latest}
+  steward:
+    image: ${STEWARD_IMAGE:-steward:latest}
     init: true
     restart: unless-stopped
     env_file: [.env]           # 没有 .env 时是演示模式
     environment:
-      ATOMS_DATA_DIR: /data    # 数据必须落在挂载的卷里
+      STEWARD_DATA_DIR: /data    # 数据必须落在挂载的卷里
       PORT: "3000"
-      ATOMS_ENV_FILE: ""       # 容器里不读 .env.local，配置只来自上面引入的 .env
+      STEWARD_ENV_FILE: ""       # 容器里不读 .env.local，配置只来自上面引入的 .env
     ports: ["127.0.0.1:3000:3000"]
     volumes: ["./data:/data"]
     healthcheck:               # 探测 /api/examples
@@ -113,13 +113,13 @@ services:
 ```yaml
 # compose.traefik.yaml 的要点：入口是已有 Traefik（docker provider）时叠加
 services:
-  atoms-demo:
+  steward:
     networks: [gateway]        # gateway = Traefik 所在的 docker 网络（外部网络）
     labels:
       traefik.enable: "true"
       # 只认子路径，不占主机根；前缀烧在镜像里，所以不做 StripPrefix
-      traefik.http.routers.atoms-demo.rule: PathPrefix(`${ATOMS_BASE_PATH}`)
-      traefik.http.services.atoms-demo.loadbalancer.server.port: "3000"
+      traefik.http.routers.steward.rule: PathPrefix(`${STEWARD_BASE_PATH}`)
+      traefik.http.services.steward.loadbalancer.server.port: "3000"
 ```
 
 **升级**：再执行一次 `npm run deploy`（构建新标签 → 送到服务器 → 合并环境变量文件 → 拉起；数据目录不动）。**回滚**见 §7。
@@ -145,10 +145,10 @@ services:
 **2026-12-17 晚：从"占用域根"改为"挂在子路径下"**
 
 - 背景【事实】：此前的入口规则是 `Host(<IP>)` 且优先级压到 1——应用虽然让开了同入口的路径路由，但裸根 `/` 与一切未匹配路径都落到本应用上。所有者指出这样直接占住 80 端口的域根太暴露，要求改走子路径。
-- 方案【决策】：应用整体挂在网关的 `ATOMS_BASE_PATH`（线上为 `/atoms`）之下。前缀在**构建期**由环境变量注入（`app.baseURL` + 客户端手写地址统一过 `withBase()`），页面、`/_nuxt` 资源与 `/api` 接口都住在这个前缀里；网关规则换成 `PathPrefix(/atoms)`，**不做 StripPrefix**——单页应用与烧进产物的路由都按带前缀的地址工作，剥掉前缀反而全部 404。不用运行时环境变量挪路由：Nitro 的路由在构建期定型，运行时改 `NUXT_APP_BASE_URL` 挪不动它们。
+- 方案【决策】：应用整体挂在网关的 `STEWARD_BASE_PATH`（线上为 `/steward`）之下。前缀在**构建期**由环境变量注入（`app.baseURL` + 客户端手写地址统一过 `withBase()`），页面、`/_nuxt` 资源与 `/api` 接口都住在这个前缀里；网关规则换成 `PathPrefix(/steward)`，**不做 StripPrefix**——单页应用与烧进产物的路由都按带前缀的地址工作，剥掉前缀反而全部 404。不用运行时环境变量挪路由：Nitro 的路由在构建期定型，运行时改 `NUXT_APP_BASE_URL` 挪不动它们。
 - 兼容【事实】：带前缀的构建里，访问根路径与旧地址（`/`、`/api/*`）会 302 跳到对应的前缀地址，旧链接不断链。本地构建与端到端不设这个变量，行为与之前完全一致。
-- 验证【事实】：本机以 `ATOMS_BASE_PATH=/atoms` 构建后冒烟——`/atoms/` 与 `/atoms/api/*` 200、页面引用的资源全部落在 `/atoms/_nuxt/` 且 200、无 Key 时演示模式照常；浏览器冒烟走通首页 → 预置项目 → 预览沙箱（事件流与生成物取数都经前缀），无控制台错误。默认路径的单元与端到端全量回归照常通过（前缀对它们是空串）。
-- 边界【如实】：子路径是"收窄暴露面"，**不是认证**——知道地址的人仍然无需登录即可使用（这是交付要求"打开即用"的一部分）；要真正的访问控制需在网关加 basic-auth 一类中间件，与"无需注册、打开即用"冲突，未做，由所有者权衡。回滚有一个新约束：子路径烧在镜像里，回滚到的旧镜像若与当前 `ATOMS_BASE_PATH` 不一致会路由对不上（部署脚本在回滚时提示），那种情况要重新部署一个旧版本。
+- 验证【事实】：本机以 `STEWARD_BASE_PATH=/steward` 构建后冒烟——`/steward/` 与 `/steward/api/*` 200、页面引用的资源全部落在 `/steward/_nuxt/` 且 200、无 Key 时演示模式照常；浏览器冒烟走通首页 → 预置项目 → 预览沙箱（事件流与生成物取数都经前缀），无控制台错误。默认路径的单元与端到端全量回归照常通过（前缀对它们是空串）。
+- 边界【如实】：子路径是"收窄暴露面"，**不是认证**——知道地址的人仍然无需登录即可使用（这是交付要求"打开即用"的一部分）；要真正的访问控制需在网关加 basic-auth 一类中间件，与"无需注册、打开即用"冲突，未做，由所有者权衡。回滚有一个新约束：子路径烧在镜像里，回滚到的旧镜像若与当前 `STEWARD_BASE_PATH` 不一致会路由对不上（部署脚本在回滚时提示），那种情况要重新部署一个旧版本。
 
 ## 6. 数据与备份
 
@@ -156,7 +156,7 @@ services:
 - **备份。** 每天一次 `tar` 打包整个数据目录，保留最近 14 份（`crontab`，部署用户自己的即可，不需要 root）。演示数据量很小（每个版本上限 200 KB），一份备份通常只有几兆：
 
 ```cron
-30 4 * * * cd ~/atoms-demo && tar czf ~/atoms-demo-backups/atoms-$(date +\%F).tgz data && ls -1t ~/atoms-demo-backups | tail -n +15 | xargs -r -- cd ~/atoms-demo-backups && rm --
+30 4 * * * cd ~/steward && tar czf ~/steward-backups/steward-$(date +\%F).tgz data && ls -1t ~/steward-backups | tail -n +15 | xargs -r -- cd ~/steward-backups && rm --
 ```
 
 - **上限。** 总量到 `LIMIT_STORAGE_BYTES`（默认 1 GB）时不再接受新的生成，界面说明原因；扩容就是改上限、换更大的盘。
@@ -166,7 +166,7 @@ services:
 
 | 情形 | 做法 |
 |---|---|
-| 新版本有问题 | 服务器上保留上一个镜像标签（不删旧镜像）；改 `.env` 里 `ATOMS_IMAGE` 指回旧标签，`docker compose up -d`。数据目录不用动——数据格式只在新增字段时变化，旧代码读不到新字段时按缺省处理。**注意**：子路径烧在镜像里，旧镜像若与当前 `ATOMS_BASE_PATH` 不一致（比如从占用域根的旧版换路径），路由会对不上，那种情况按 §5 重新部署一个设好前缀的旧版本 |
+| 新版本有问题 | 服务器上保留上一个镜像标签（不删旧镜像）；改 `.env` 里 `STEWARD_IMAGE` 指回旧标签，`docker compose up -d`。数据目录不用动——数据格式只在新增字段时变化，旧代码读不到新字段时按缺省处理。**注意**：子路径烧在镜像里，旧镜像若与当前 `STEWARD_BASE_PATH` 不一致（比如从占用域根的旧版换路径），路由会对不上，那种情况按 §5 重新部署一个设好前缀的旧版本 |
 | 数据损坏或误删 | 停容器（`docker compose stop`），用最近一份备份覆盖 `data/`，再 `docker compose start` |
 | Key 失效或换 Key | 只改部署目录的 `.env`，`docker compose up -d` 重启；不影响数据 |
 
@@ -174,7 +174,7 @@ services:
 
 - Key 只出现在服务器部署目录的 `.env`（权限 600）里；由 compose 的 `env_file` 在启动时注入进程；应用只在服务端读取（`server/config.ts`），前端包里没有。仓库里只有 `.env.example`（值全为空或默认值），`.gitignore` 与 `.dockerignore` 都是白名单式的，`.env*` 与密钥文件进不了仓库、也进不了构建上下文。
 - 部署脚本维护这个文件（ADR-0025）：首次部署用示例默认加开发机本地值种子，之后服务器现值优先——换 Key 直接改服务器部署目录的 `.env`，不会被后续部署抹掉。密钥经 SSH 写入，不进仓库、对话与日志（脚本输出只报键数）。
-- 容器内**不读** `.env.local`（`ATOMS_ENV_FILE` 固定为空）：配置的唯一来源是部署目录的 `.env`，改它加 `docker compose up -d` 就是换配置。
+- 容器内**不读** `.env.local`（`STEWARD_ENV_FILE` 固定为空）：配置的唯一来源是部署目录的 `.env`，改它加 `docker compose up -d` 就是换配置。
 - 换 Key、撤销 Key 都在模型服务的控制台做，然后改文件、重启。
 - 验证：`npm run build && grep -r MODEL_API_KEY .output/public/ || echo clean`；部署目录的 `.env` 权限保持 600。
 
@@ -200,9 +200,9 @@ services:
 |---|---|
 | 一键部署 | 在装了 Docker 的开发机上 `npm run deploy`（配置见[仓库 README](../../README.md)「部署」的环境变量表）；本仓的试部署即由它完成 |
 | 从零部署 | 找一台装了 Docker 的机器，按 §5 的六步做一遍；镜像构建与传输在开发机 |
-| 试部署的痕迹 | 部署机 `docker images atoms-demo`；按部署地址打开（演示模式）；线上端到端用例见 §5 的记录 |
+| 试部署的痕迹 | 部署机 `docker images steward`；按部署地址打开（演示模式）；线上端到端用例见 §5 的记录 |
 | 数据在哪 | 部署目录的 `data/`：`ls <部署目录>/data/projects` |
 | 回滚 | 按 §7 的第一行做一次：镜像标签换回旧版，`up -d`，打开一个已有项目 |
-| 子路径生效 | 本机 `ATOMS_BASE_PATH=/atoms npm run build` 后 `PORT=3320 npm start`：`/atoms/` 200、页面资源都在 `/atoms/_nuxt/` 下、根路径 302 跳 `/atoms/`；不设该变量的构建行为与之前一致 |
+| 子路径生效 | 本机 `STEWARD_BASE_PATH=/steward npm run build` 后 `PORT=3320 npm start`：`/steward/` 200、页面资源都在 `/steward/_nuxt/` 下、根路径 302 跳 `/steward/`；不设该变量的构建行为与之前一致 |
 | Key 不入库 | `git ls-files \| grep -i env` 只应看到 `.env.example`；`grep -r MODEL_API_KEY .output/public/` 没有结果；部署目录 `ls -l` 里 `.env` 权限 600 |
 | 部署机信息不入库 | `npm run check:docs` 会拦截入库文件里的公网 IP 地址；入库文件里搜不到部署机的地址、路径与配置 |

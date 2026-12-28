@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
-const IMAGE = 'atoms-demo'
+const IMAGE = 'steward'
 
 function fail(message, nextStep) {
   console.error(`✗ ${message}`)
@@ -74,9 +74,9 @@ function loadConfig() {
   const config = {
     ssh: env.DEPLOY_SSH ?? '',
     sshArgs: env.DEPLOY_SSH_ARGS ?? '',
-    dir: env.DEPLOY_DIR ?? '~/atoms-demo',
-    host: env.ATOMS_HOST ?? '',
-    basePath: (env.ATOMS_BASE_PATH ?? '').trim().replace(/\/+$/, ''),
+    dir: env.DEPLOY_DIR ?? '~/steward',
+    host: env.STEWARD_HOST ?? '',
+    basePath: (env.STEWARD_BASE_PATH ?? '').trim().replace(/\/+$/, ''),
     traefikNetwork: env.TRAEFIK_NETWORK ?? '',
     keepImages: Math.max(1, Number(env.DEPLOY_KEEP_IMAGES ?? 3) || 3),
     envFile: file,
@@ -85,10 +85,10 @@ function loadConfig() {
   if (/[\s'"]/.test(config.dir)) fail(`DEPLOY_DIR 含空格或引号：${config.dir}`, '换一个不含空格的部署目录')
   if (!/^[~\/]/.test(config.dir)) config.dir = `~/${config.dir}` // 相对路径按家目录理解
   if (config.basePath && !/^\/[A-Za-z0-9][A-Za-z0-9/_-]*$/.test(config.basePath)) {
-    fail(`ATOMS_BASE_PATH 不是合法子路径：${config.basePath}`, '要形如 /atoms：以 / 开头，只用字母数字、下划线、连字符与斜杠，结尾不带 /')
+    fail(`STEWARD_BASE_PATH 不是合法子路径：${config.basePath}`, '要形如 /steward：以 / 开头，只用字母数字、下划线、连字符与斜杠，结尾不带 /')
   }
   if (config.host && config.traefikNetwork && !config.basePath) {
-    fail('走 Traefik 入口时必须给出 ATOMS_BASE_PATH（应用整体挂在哪个子路径下，如 /atoms）', `在 ${config.envFile} 里加上后重试；不再用 Host 规则占用整个域根`)
+    fail('走 Traefik 入口时必须给出 STEWARD_BASE_PATH（应用整体挂在哪个子路径下，如 /steward）', `在 ${config.envFile} 里加上后重试；不再用 Host 规则占用整个域根`)
   }
   return config
 }
@@ -115,10 +115,10 @@ function composeFiles(config) {
 }
 
 function forcedEnv(config, tag) {
-  const forced = { ATOMS_IMAGE: `${IMAGE}:${tag}`, COMPOSE_FILE: composeFiles(config) }
+  const forced = { STEWARD_IMAGE: `${IMAGE}:${tag}`, COMPOSE_FILE: composeFiles(config) }
   // 子路径与镜像是一对（前缀烧进构建产物）：路由规则和探活地址都以这份配置为准，避免服务器上残留旧值
-  forced.ATOMS_BASE_PATH = config.basePath
-  if (config.host) forced.ATOMS_HOST = config.host
+  forced.STEWARD_BASE_PATH = config.basePath
+  if (config.host) forced.STEWARD_HOST = config.host
   if (config.traefikNetwork) forced.TRAEFIK_NETWORK = config.traefikNetwork
   return forced
 }
@@ -132,7 +132,7 @@ function writeServerEnv(config, record) {
   remote(config, `cat > ${config.dir}/.env && chmod 600 ${config.dir}/.env`, { input: envText(record) })
 }
 
-/** 服务器上 atoms-demo 的镜像标签，按 docker 自己的"最新在前"排序（同内容重建会是同一镜像 ID）。 */
+/** 服务器上 steward 的镜像标签，按 docker 自己的"最新在前"排序（同内容重建会是同一镜像 ID）。 */
 function remoteTags(config) {
   // --format 的值用双引号：外层的远端命令已经用单引号包裹，内部不能再出现单引号
   return remoteCapture(config, `docker images --format "{{.Tag}}" ${IMAGE}`)
@@ -142,7 +142,7 @@ function remoteTags(config) {
 }
 
 function serverImageRecord(config) {
-  return parseEnvText(readServerEnv(config)).ATOMS_IMAGE ?? ''
+  return parseEnvText(readServerEnv(config)).STEWARD_IMAGE ?? ''
 }
 
 function currentTag(config) {
@@ -187,7 +187,7 @@ function healthCheck(config) {
       spawnSync('sleep', ['3'])
     }
     if (body.includes('"status"')) console.log(`✓ 入口可达（http://${config.host}${config.basePath}）：${body}`)
-    else console.log(`! 入口在 45 秒重试内未探活成功——确认 ATOMS_HOST 与入口路由后，从浏览器打开验证`)
+    else console.log(`! 入口在 45 秒重试内未探活成功——确认 STEWARD_HOST 与入口路由后，从浏览器打开验证`)
   }
 }
 
@@ -205,10 +205,10 @@ function deploy(config) {
   if (!existsSync('compose.yaml')) fail('没有找到 compose.yaml', '在仓库根目录执行 npm run deploy')
   const d = new Date()
   const pad = (n) => String(n).padStart(2, '0')
-  const tag = process.env.ATOMS_IMAGE_TAG ?? `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+  const tag = process.env.STEWARD_IMAGE_TAG ?? `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
 
   console.log(`== 1/5 构建镜像 ${IMAGE}:${tag}${config.basePath ? `（子路径 ${config.basePath}）` : ''}`)
-  sh(`docker build --provenance=false -q --build-arg ATOMS_BASE_PATH=${config.basePath} -t ${IMAGE}:${tag} .`) // 关闭 provenance：目标机的 Docker 版本可能较旧，只认普通镜像清单
+  sh(`docker build --provenance=false -q --build-arg STEWARD_BASE_PATH=${config.basePath} -t ${IMAGE}:${tag} .`) // 关闭 provenance：目标机的 Docker 版本可能较旧，只认普通镜像清单
 
   console.log('== 2/5 整包传输（docker save | gzip | ssh | docker load）')
   sh(`docker save ${IMAGE}:${tag} | gzip -1 | ssh ${remoteBase(config)} 'gunzip -c | docker load'`, { timeoutMs: 900_000 })
@@ -234,13 +234,13 @@ function deploy(config) {
 
 function rollback(config) {
   const current = currentTag(config)
-  if (!current) fail('部署目录里还没有部署记录（ATOMS_IMAGE）', '先执行 npm run deploy')
+  if (!current) fail('部署目录里还没有部署记录（STEWARD_IMAGE）', '先执行 npm run deploy')
   const previous = remoteTags(config).find(({ tag }) => tag !== current)
   if (!previous) fail(`服务器上没有可回滚的旧镜像（当前 ${IMAGE}:${current}）`, '旧镜像被清理光了；只能重新部署一个旧版本')
   const merged = mergeDeployEnv({ example: '', local: '', server: readServerEnv(config), forced: forcedEnv(config, previous.tag) })
   writeServerEnv(config, merged)
   console.log(`回滚：${IMAGE}:${current} → ${IMAGE}:${previous.tag}`)
-  console.log(`注意：子路径是构建期烧进镜像的——回滚到的旧镜像若与当前 ATOMS_BASE_PATH（${config.basePath || '根路径'}）不一致，路由会对不上；那种情况重新 deploy 一个旧版本`)
+  console.log(`注意：子路径是构建期烧进镜像的——回滚到的旧镜像若与当前 STEWARD_BASE_PATH（${config.basePath || '根路径'}）不一致，路由会对不上；那种情况重新 deploy 一个旧版本`)
   remote(config, `cd ${config.dir} && docker compose up -d 2>&1 | tail -2`)
   healthCheck(config)
   console.log('完成：已换回上一个版本。再执行一次 rollback 会回到更早的一版')

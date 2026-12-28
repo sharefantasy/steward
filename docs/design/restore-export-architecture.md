@@ -25,8 +25,8 @@
 |---|---|---|
 | 存储契约已有 `update<T>(id, fn)`、`copyArtifact(from, to)`、`readArtifact(ref)`、`listAppData(id, prefix)`、`subscribe(id, listener)` | `server/platform/store.ts`（`Store` 接口） | 恢复与导出都能用现成原语拼出，不需要新存储概念 |
 | `Version { id, number, title, createdAt, source, artifactRef: "v:<versionId>", sizeBytes }` | `shared/types/platform.ts` | 追加版本 = 复制字段 + 新 id/number；恢复溯源加一个可选字段即可 |
-| 接口出口 `readArtifactHtml(id, ref, mode)` 会**注入运行时**：`window.atoms` 桥（postMessage 到父页）+ 行为层验证驱动 | `server/preview/runtime.ts`、`server/api/projects/[id]/artifact.get.ts` | **导出不能走这个出口**：注入的桥离线不可用（没有父页应答）。导出取 `store.readArtifact` 的原始生成物，自己注入离线 shim |
-| 桥的真实 API：`window.atoms = { mode, get(key), set(key, value), remove(key) }`，全部异步 | `server/preview/runtime.ts` | shim 必须同名同异步语义——这是构建层检查教给生成物的调用方式（ADR-0017 补记） |
+| 接口出口 `readArtifactHtml(id, ref, mode)` 会**注入运行时**：`window.steward` 桥（postMessage 到父页）+ 行为层验证驱动 | `server/preview/runtime.ts`、`server/api/projects/[id]/artifact.get.ts` | **导出不能走这个出口**：注入的桥离线不可用（没有父页应答）。导出取 `store.readArtifact` 的原始生成物，自己注入离线 shim |
+| 桥的真实 API：`window.steward = { mode, get(key), set(key, value), remove(key) }`，全部异步 | `server/preview/runtime.ts` | shim 必须同名同异步语义——这是构建层检查教给生成物的调用方式（ADR-0017 补记） |
 | 版本面板 `VersionPopover`（versions 倒序、当前版标记、空态禁用） | `app/components/shell/VersionPopover.vue` | 两个功能的入口都加在它的行上 |
 | 接口层命名惯例：动词文件（`plan.post.ts`、`stop.post.ts`、`answer.post.ts`） | `server/api/projects/[id]/` | 新增 `restore.post.ts`、`export.get.ts` |
 | 项目事件经 `subscribe` 推到 SSE（`events.get.ts`），刷新恢复 | `server/platform/` | 恢复要发事件，其他打开的标签页才会跟上 |
@@ -87,7 +87,7 @@ flowchart LR
     E --> F["浏览器下载<br/>项目名-version-n.html"]
 ```
 
-- **注入的 shim**（约 20 行纯浏览器 JS）：定义 `window.atoms = { mode: 'export', get, set, remove }`，语义与运行时桥一致（异步、`get` 解析 `string | null`）；首次打开把内嵌 JSON 种入 `localStorage`（仅当键不存在），此后读写都走 `localStorage`。生成物代码零改动。
+- **注入的 shim**（约 20 行纯浏览器 JS）：定义 `window.steward = { mode: 'export', get, set, remove }`，语义与运行时桥一致（异步、`get` 解析 `string | null`）；首次打开把内嵌 JSON 种入 `localStorage`（仅当键不存在），此后读写都走 `localStorage`。生成物代码零改动。
 - 注入位置 `</head>` 之前；数据以转义后的 JSON 内联（`<` → `\u003c`，杜绝 `</script>` 逃逸）。
 - 文件名：项目名净化为 `[A-Za-z0-9-_]`（空则 `project`）+ `-version-n.html`。
 - **无状态**：导出不写项目、不发事件、不进对话流（界面侧只出一张 `CardNotice` 说明导出了什么）；生成进行中可用——生成物不可变，数据快照取调用瞬间（EX-4）。
@@ -136,7 +136,7 @@ flowchart LR
 ## 8. 风险与未决
 
 - **并行批次的形状**：`store.ts` / `platform.ts` / `VersionPopover` 落地后的实际形状可能与 §2 有出入——§5 的复核清单是批 A 的第一步，出入大则先修订本文再动工。
-- **shim 与生成物的时序**：生成物脚本若在 `DOMContentLoaded` 前同步读 `atoms.get` 的返回值（而不是 `await`），离线与在线行为一致地失败——构建层检查本就要求 `await`，风险已在既有闸门内。
+- **shim 与生成物的时序**：生成物脚本若在 `DOMContentLoaded` 前同步读 `steward.get` 的返回值（而不是 `await`），离线与在线行为一致地失败——构建层检查本就要求 `await`，风险已在既有闸门内。
 - **大快照**：数据快照无上限配置时内联体积随使用增长；当前量级（键值条目）可忽略，出现兆级再议（记录，不预做）。
 
 ## 9. 优势
@@ -149,7 +149,7 @@ flowchart LR
 
 | 关系 | 内容 | 依据 |
 |---|---|---|
-| 有意不同 | 竞品的成果交付走发布 / 分享 / 域名的在线路线；我们交付一个离线可用的单文件，无账号、无托管 | [功能对照清单](atoms-feature-comparison.md) §2 的 Publish / Share / 域名行 |
+| 有意不同 | 竞品的成果交付走发布 / 分享 / 域名的在线路线；我们交付一个离线可用的单文件，无账号、无托管 | [功能对照清单](../competitive/atoms-feature-comparison.md) §2 的 Publish / Share / 域名行 |
 | 有意不同 | 恢复做成追加版本 + 事件广播，多端打开同一项目时状态收敛 | 本平台"一切状态落库"的既有机制（不变量 7） |
 | 相同 | 版本可回看、成果可离开平台，是类目共识；差别在路线与语义 | 同上 |
 

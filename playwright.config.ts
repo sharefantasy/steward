@@ -18,8 +18,8 @@ const want = (name: string): boolean => wanted.includes(name)
 
 const devServer = (name: keyof typeof baseURLs, port: number, extraEnv: string): WebServerConfig => ({
   // NUXT_IGNORE_LOCK：三个服务都从同一个目录起 dev，绕开 Nuxt 的单实例锁；
-  // ATOMS_ENV_FILE 留空：测试服务不读本机的 .env.local，模型与上限只认这里给的环境
-  command: `rm -rf test-results/data-${name} && NUXT_IGNORE_LOCK=1 ATOMS_ENV_FILE= VERIFY_RUNNER=off ATOMS_DATA_DIR=test-results/data-${name} PORT=${port} ${extraEnv} npm run dev -- --host 127.0.0.1 --port ${port}`,
+  // STEWARD_ENV_FILE 留空：测试服务不读本机的 .env.local，模型与上限只认这里给的环境
+  command: `rm -rf test-results/data-${name} && NUXT_IGNORE_LOCK=1 STEWARD_ENV_FILE= VERIFY_RUNNER=off STEWARD_DATA_DIR=test-results/data-${name} PORT=${port} ${extraEnv} npm run dev -- --host 127.0.0.1 --port ${port}`,
   url: `${baseURLs[name]}/api/model-status`,
   reuseExistingServer: false,
   timeout: 240_000,

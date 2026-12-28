@@ -103,7 +103,7 @@ function modelBlock(env: Record<string, string | undefined>, prefix: string, nam
 }
 
 /** 本机的环境变量文件（不入库）：开发与 npm start 时读入，已经在环境里设置的变量优先。
- *  文件位置由 ATOMS_ENV_FILE 指定，留空表示不读；服务器上由进程管理器注入环境变量，没有这个文件。 */
+ *  文件位置由 STEWARD_ENV_FILE 指定，留空表示不读；服务器上由进程管理器注入环境变量，没有这个文件。 */
 export function mergeLocalEnvFile(env: Record<string, string | undefined>, file: string): Record<string, string | undefined> {
   if (!file) return env
   try {
@@ -116,13 +116,13 @@ export function mergeLocalEnvFile(env: Record<string, string | undefined>, file:
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
   // 单元测试只认显式传入的环境，不受本机 .env.local 影响
-  const env = source === process.env && !source.VITEST ? mergeLocalEnvFile(source, source.ATOMS_ENV_FILE ?? '.env.local') : source
+  const env = source === process.env && !source.VITEST ? mergeLocalEnvFile(source, source.STEWARD_ENV_FILE ?? '.env.local') : source
   const main = modelBlock(env, 'MODEL_', 'glm-5.3', 'https://open.bigmodel.cn/api/paas/v4')
   const backup = modelBlock(env, 'MODEL_BACKUP_', main.name, main.baseUrl)
   const thinkingRaw = str(env, 'MODEL_THINKING', 'enabled').toLowerCase()
 
   return {
-    dataDir: str(env, 'ATOMS_DATA_DIR', './data'),
+    dataDir: str(env, 'STEWARD_DATA_DIR', './data'),
     model: {
       name: main.name,
       baseUrl: main.baseUrl,

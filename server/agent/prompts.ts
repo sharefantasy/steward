@@ -1,5 +1,5 @@
 // 提示词：每一步只要这一步的内容。每一份提示词是 server/agent/prompts/ 下的一个文件，这里只负责把数据拼成消息（ADR-0023）。
-// 文字用项目的叙述语言（BR-16）；验证项用 data-test 定位，持久化用 window.atoms 存取。
+// 文字用项目的叙述语言（BR-16）；验证项用 data-test 定位，持久化用 window.steward 存取。
 // 验证项用到的 data-test 是规格定的定位名：代码与补丁必须逐字实现（ADR-0020）。
 
 import type { PerspectiveRole } from '../../shared/team'

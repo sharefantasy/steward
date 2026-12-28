@@ -25,7 +25,7 @@ flowchart TB
         VR -->|"readArtifactHtml(verify)<br/>app-data 读写（verify: 前缀）"| PF
     end
     subgraph HC["无头 Chromium（一次性隔离上下文）"]
-        HOST["宿主页（内存路由）<br/>http://atoms.verify/host.html"]
+        HOST["宿主页（内存路由）<br/>http://steward.verify/host.html"]
         IFR["沙箱 iframe<br/>同一份注入运行时 + localStorage 垫片"]
         HOST <-->|"postMessage：run / result / ready<br/>get / set / del 存储桥"| IFR
     end
@@ -58,7 +58,7 @@ sequenceDiagram
 
 ### 3.1 无头内核与内存路由
 
-执行内核是 Chromium 无头形态（部署用 headless shell，本地开发可指向系统 Chrome）。产物与宿主页不经过任何监听端口：`context.route` 把 `http://atoms.verify/` 下的请求从内存缓冲直接回填，**其余请求一律拒绝**——网络隔离从配置变成结构上不存在。每次验证用一次性浏览器上下文（等价一次性 profile），用完即弃；进程崩溃自动重建，重建失败按"runner 不可用"降级。
+执行内核是 Chromium 无头形态（部署用 headless shell，本地开发可指向系统 Chrome）。产物与宿主页不经过任何监听端口：`context.route` 把 `http://steward.verify/` 下的请求从内存缓冲直接回填，**其余请求一律拒绝**——网络隔离从配置变成结构上不存在。每次验证用一次性浏览器上下文（等价一次性 profile），用完即弃；进程崩溃自动重建，重建失败按"runner 不可用"降级。
 
 ### 3.2 与客户端完全同构的沙箱内部
 

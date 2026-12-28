@@ -11,7 +11,7 @@ describe('本机环境变量文件', () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
   const localFile = (content: string) => {
-    const dir = mkdtempSync(join(tmpdir(), 'atoms-env-'))
+    const dir = mkdtempSync(join(tmpdir(), 'steward-env-'))
     dirs.push(dir)
     const file = join(dir, '.env.local')
     writeFileSync(file, content)
@@ -27,7 +27,7 @@ describe('本机环境变量文件', () => {
 
   it('文件不存在时原样返回；位置留空时不读', () => {
     const env = { MODEL_API_KEY: 'kept' }
-    expect(mergeLocalEnvFile(env, join(tmpdir(), 'atoms-no-such', '.env.local'))).toEqual(env)
+    expect(mergeLocalEnvFile(env, join(tmpdir(), 'steward-no-such', '.env.local'))).toEqual(env)
     expect(mergeLocalEnvFile(env, '')).toBe(env)
   })
 

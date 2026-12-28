@@ -120,18 +120,18 @@ export function runBuildCheck(input: BuildCheckInput, lang: Language = 'zh'): Ch
   // sessionStorage 与 indexedDB 仍没有、仍拦（前者语义本就不是持久化，后者不垫）。
   const usesUnsupportedStorage = /\b(?:sessionStorage|indexedDB)\b/.test(input.html)
   const storageOk = !usesUnsupportedStorage
-  // 存储桥只有 get / set / remove 三个方法（server/preview/runtime.ts）。调了别的（实测 2026-12-17：模型写了 window.atoms.setItem / getItem）数据存不进去，
-  // 行为层验证要到"刷新后仍在"才发现；在这里按文本拦下，原因直接指向正确的调用。按文本判断，只认 window.atoms.方法( 这种写法。
+  // 存储桥只有 get / set / remove 三个方法（server/preview/runtime.ts）。调了别的（实测 2026-12-17：模型写了 window.steward.setItem / getItem）数据存不进去，
+  // 行为层验证要到"刷新后仍在"才发现；在这里按文本拦下，原因直接指向正确的调用。按文本判断，只认 window.steward.方法( 这种写法。
   const unknownBridgeCalls = [
     ...new Set(
-      [...input.html.matchAll(/\bwindow\s*\.\s*atoms\s*(?:\?\.)?\.\s*([A-Za-z_$][\w$]*)\s*\(/g)]
+      [...input.html.matchAll(/\bwindow\s*\.\s*steward\s*(?:\?\.)?\.\s*([A-Za-z_$][\w$]*)\s*\(/g)]
         .map((m) => m[1]!)
         .filter((name) => !['get', 'set', 'remove'].includes(name)),
     ),
   ]
-  // 读写返回的是 Promise。拿到结果直接赋值或直接解析、没有 await 的（实测 2026-12-17：raw = window.atoms.get(KEY) 之后 JSON.parse(raw)）读到的永远是空，
+  // 读写返回的是 Promise。拿到结果直接赋值或直接解析、没有 await 的（实测 2026-12-17：raw = window.steward.get(KEY) 之后 JSON.parse(raw)）读到的永远是空，
   // 同样在这里拦下。只认"赋值 ="与"JSON.parse("紧挨着的写法，其余交给行为层验证。
-  const unawaitedGets = [...input.html.matchAll(/\bwindow\s*\.\s*atoms\s*(?:\?\.)?\.\s*get\s*\(/g)].filter((m) => {
+  const unawaitedGets = [...input.html.matchAll(/\bwindow\s*\.\s*steward\s*(?:\?\.)?\.\s*get\s*\(/g)].filter((m) => {
     const before = input.html.slice(Math.max(0, m.index - 40), m.index)
     return /(?:=\s*|JSON\s*\.\s*parse\s*\(\s*)$/.test(before) && !/await\s*$/.test(before)
   }).length

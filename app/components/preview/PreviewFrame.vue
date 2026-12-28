@@ -15,16 +15,16 @@ const READY_TIMEOUT_MS = 15000
 let readyTimer: ReturnType<typeof setTimeout> | null = null
 
 // 沙箱消息的边界校验：只认本运行时发出的五种形状
-const bridgeMessage = z.discriminatedUnion('atoms', [
-  z.object({ atoms: z.literal('ready') }),
-  z.object({ atoms: z.literal('get'), id: z.number(), key: z.string(), scope: z.string().optional() }),
-  z.object({ atoms: z.literal('set'), id: z.number(), key: z.string(), value: z.string().optional(), scope: z.string().optional() }),
-  z.object({ atoms: z.literal('del'), id: z.number(), key: z.string(), scope: z.string().optional() }),
+const bridgeMessage = z.discriminatedUnion('steward', [
+  z.object({ steward: z.literal('ready') }),
+  z.object({ steward: z.literal('get'), id: z.number(), key: z.string(), scope: z.string().optional() }),
+  z.object({ steward: z.literal('set'), id: z.number(), key: z.string(), value: z.string().optional(), scope: z.string().optional() }),
+  z.object({ steward: z.literal('del'), id: z.number(), key: z.string(), scope: z.string().optional() }),
 ])
 type StorageMessage =
-  | { atoms: 'get'; id: number; key: string; scope?: string }
-  | { atoms: 'set'; id: number; key: string; value?: string; scope?: string }
-  | { atoms: 'del'; id: number; key: string; scope?: string }
+  | { steward: 'get'; id: number; key: string; scope?: string }
+  | { steward: 'set'; id: number; key: string; value?: string; scope?: string }
+  | { steward: 'del'; id: number; key: string; scope?: string }
 
 const valueResponse = z.object({ value: z.string().nullable() })
 const okResponse = z.object({ ok: z.boolean() })
@@ -39,7 +39,7 @@ function errorText(err: unknown): string {
 }
 
 function reply(kind: 'value' | 'saved', id: number, extra: Record<string, unknown>): void {
-  frameRef.value?.contentWindow?.postMessage({ atoms: kind, id, ...extra }, '*')
+  frameRef.value?.contentWindow?.postMessage({ steward: kind, id, ...extra }, '*')
 }
 
 function appDataUrl(): string {
@@ -49,14 +49,14 @@ function appDataUrl(): string {
 async function bridgeStorage(msg: StorageMessage): Promise<void> {
   const key = scopedKey(msg.scope, msg.key)
   try {
-    if (msg.atoms === 'get') {
+    if (msg.steward === 'get') {
       const raw: unknown = await $fetch(appDataUrl(), { query: { key } })
       const res = valueResponse.safeParse(raw)
       if (!res.success) throw new Error('应用数据接口的响应格式不对')
       reply('value', msg.id, { value: res.data.value })
       return
     }
-    if (msg.atoms === 'set') {
+    if (msg.steward === 'set') {
       const raw: unknown = await $fetch(appDataUrl(), { method: 'PUT', body: { key, value: msg.value ?? '' } })
       const res = okResponse.safeParse(raw)
       if (!res.success || !res.data.ok) throw new Error('写入应用数据没有成功')
@@ -69,7 +69,7 @@ async function bridgeStorage(msg: StorageMessage): Promise<void> {
     reply('saved', msg.id, { ok: true })
   } catch (err) {
     // 接口失败不抛到页面上：按协议回给沙箱，由生成物自己决定怎么办
-    if (msg.atoms === 'get') reply('value', msg.id, { value: null, error: errorText(err) })
+    if (msg.steward === 'get') reply('value', msg.id, { value: null, error: errorText(err) })
     else reply('saved', msg.id, { ok: false, error: errorText(err) })
   }
 }
@@ -80,7 +80,7 @@ function onMessage(event: MessageEvent): void {
   if (!frame || event.source !== frame.contentWindow) return
   const parsed = bridgeMessage.safeParse(event.data)
   if (!parsed.success) return
-  if (parsed.data.atoms === 'ready') {
+  if (parsed.data.steward === 'ready') {
     loaded.value = true
     clearReadyTimer()
     emit('ready')

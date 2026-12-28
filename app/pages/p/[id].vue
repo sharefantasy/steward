@@ -38,7 +38,7 @@ const clock = setInterval(() => {
 }, 1000)
 onBeforeUnmount(() => clearInterval(clock))
 
-useHead(() => ({ title: project.value ? `${project.value.name} · Atoms Demo` : 'Atoms Demo' }))
+useHead(() => ({ title: project.value ? `${project.value.name} · Steward` : 'Steward' }))
 
 // 对话流：不带 laneId 的卡片；赛马结束后，各一路留下的草稿卡片也进来（另一路的草稿在最后，只有看预览与丢弃，§6.4）
 const mainCards = computed<Card[]>(() => cards.value.filter((card) => !card.laneId || (!race.value && card.kind === 'draft')))

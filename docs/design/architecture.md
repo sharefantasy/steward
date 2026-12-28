@@ -214,7 +214,7 @@ stateDiagram-v2
 
 ### 5.5 构建层检查与行为层验证
 
-**构建层检查**（服务端，不执行生成物的代码）：八项——大小不超过 `LIMIT_ARTIFACT_BYTES`（200 KB）；输出完整（回复里找得到完整闭合的 HTML 文档；文档前后的解释文字丢掉，只有找不到闭合的文档才算被截断）；HTML 结构可解析；每段内联脚本可编译（只编译不运行）；不引用外部资源；数据经存储桥存取（沙箱不带同源权限，访问 `localStorage` 等会直接抛错，只用了它们、又没用存储桥 `window.atoms` 的在这里拦下；存储桥只有 `get` / `set` / `remove` 三个方法，调了别的方法的也在这里拦下并把方法名列出来——实测模型写过 `window.atoms.setItem`，数据存不进去，要到"刷新后仍在"那一项才会暴露；读写不 `await` 就解析的（实测：`raw = window.atoms.get(KEY)` 之后直接 `JSON.parse`）同样在这里拦下）；验证项的定位名都在代码里（§7.2；缺了就把缺的名字列出来，ADR-0020）；修改时每条补丁恰好命中一次。不通过时同一次运行里自动修复一次：出"自动修复"卡片，修复以补丁交付（修改与继续只接受补丁），修完再查一遍，仍不通过才进草稿（ADR-0021）。
+**构建层检查**（服务端，不执行生成物的代码）：八项——大小不超过 `LIMIT_ARTIFACT_BYTES`（200 KB）；输出完整（回复里找得到完整闭合的 HTML 文档；文档前后的解释文字丢掉，只有找不到闭合的文档才算被截断）；HTML 结构可解析；每段内联脚本可编译（只编译不运行）；不引用外部资源；数据经存储桥存取（沙箱不带同源权限，访问 `localStorage` 等会直接抛错，只用了它们、又没用存储桥 `window.steward` 的在这里拦下；存储桥只有 `get` / `set` / `remove` 三个方法，调了别的方法的也在这里拦下并把方法名列出来——实测模型写过 `window.steward.setItem`，数据存不进去，要到"刷新后仍在"那一项才会暴露；读写不 `await` 就解析的（实测：`raw = window.steward.get(KEY)` 之后直接 `JSON.parse`）同样在这里拦下）；验证项的定位名都在代码里（§7.2；缺了就把缺的名字列出来，ADR-0020）；修改时每条补丁恰好命中一次。不通过时同一次运行里自动修复一次：出"自动修复"卡片，修复以补丁交付（修改与继续只接受补丁），修完再查一遍，仍不通过才进草稿（ADR-0021）。
 
 **行为层验证**（浏览器沙箱）：四项——能渲染、无脚本报错、关键交互可用、数据写入后刷新仍在。后两项来自规格里的验证项（§7.2）：每条完成标准对应一组动作与期望，由主助手在写规格时定好。验证项逐条独立执行（ADR-0018）：每条开始前先等上一条留下的保存落地、清掉验证数据、重新加载页面，这一条在自己的动作里准备好它需要的数据。驱动不抢在应用前面（ADR-0020）：页面就绪后等它把启动时的数据读写做完（存储桥没有未回的请求、且 200 毫秒没有新请求，最多等 2 秒；清空数据之前也按这条规则等），每个动作执行前等目标元素出现（最多 3 秒）。
 
@@ -255,8 +255,8 @@ interface Pipeline {
 
 ```js
 // 生成物里的写法（平台在提示词里约定）
-const list = JSON.parse((await window.atoms.get('tasks')) ?? '[]')
-await window.atoms.set('tasks', JSON.stringify(list))
+const list = JSON.parse((await window.steward.get('tasks')) ?? '[]')
+await window.steward.set('tasks', JSON.stringify(list))
 ```
 
 ### 7.2 验证项的格式
@@ -350,9 +350,9 @@ sequenceDiagram
 
 ## 10. 环境变量
 
-全部有默认值；只有 Key 必须显式提供。模型：`MODEL_NAME`、`MODEL_BASE_URL`、`MODEL_API_KEY`、`MODEL_THINKING`、`MODEL_REASONING_EFFORT`（`low` / `high` / `max`，默认 `low`）、`MODEL_MAX_OUTPUT_TOKENS`（思考与正文共用的上限，默认 65536）、`MODEL_JSON_MODE`（要 JSON 的调用是否用接口的 JSON 模式，默认开）；备用通道 `MODEL_BACKUP_BASE_URL`、`MODEL_BACKUP_API_KEY`、`MODEL_BACKUP_NAME`。上限见 §5.3 的表，另有 `LIMIT_QUEUE_LENGTH`（5）、`LIMIT_DRAFTS_KEPT`（10）、`LIMIT_ARTIFACT_BYTES`、`LIMIT_STORAGE_BYTES`（1 GB）、`LIMIT_PROBE_TIMEOUT_SECONDS`（10）、`LIMIT_PROBE_CACHE_SECONDS`（60）。其余：`ATOMS_DATA_DIR`（数据目录）、`PORT`、`PRESETS_ENABLED`、`DEMO_CARD_DELAY_MIN_MS` / `MAX_MS`、`TEAM_DELIBERATION`（第 2 步的团队研讨，默认开；设为 `false` 回到没有研讨的流程，ADR-0023）、`ATOMS_ENV_FILE`（本机环境变量文件的位置，默认 `.env.local`，留空不读）。清单与示例在仓库根目录的 `.env.example`。团队研讨的两个开关：`TEAM_DELIBERATION`（第 2 步写规格之前先商量，默认开）、`DELIBERATION_LIVE_THOUGHT`（研讨等模型时卡片上的实时进度一行，默认开）。
+全部有默认值；只有 Key 必须显式提供。模型：`MODEL_NAME`、`MODEL_BASE_URL`、`MODEL_API_KEY`、`MODEL_THINKING`、`MODEL_REASONING_EFFORT`（`low` / `high` / `max`，默认 `low`）、`MODEL_MAX_OUTPUT_TOKENS`（思考与正文共用的上限，默认 65536）、`MODEL_JSON_MODE`（要 JSON 的调用是否用接口的 JSON 模式，默认开）；备用通道 `MODEL_BACKUP_BASE_URL`、`MODEL_BACKUP_API_KEY`、`MODEL_BACKUP_NAME`。上限见 §5.3 的表，另有 `LIMIT_QUEUE_LENGTH`（5）、`LIMIT_DRAFTS_KEPT`（10）、`LIMIT_ARTIFACT_BYTES`、`LIMIT_STORAGE_BYTES`（1 GB）、`LIMIT_PROBE_TIMEOUT_SECONDS`（10）、`LIMIT_PROBE_CACHE_SECONDS`（60）。其余：`STEWARD_DATA_DIR`（数据目录）、`PORT`、`PRESETS_ENABLED`、`DEMO_CARD_DELAY_MIN_MS` / `MAX_MS`、`TEAM_DELIBERATION`（第 2 步的团队研讨，默认开；设为 `false` 回到没有研讨的流程，ADR-0023）、`STEWARD_ENV_FILE`（本机环境变量文件的位置，默认 `.env.local`，留空不读）。清单与示例在仓库根目录的 `.env.example`。团队研讨的两个开关：`TEAM_DELIBERATION`（第 2 步写规格之前先商量，默认开）、`DELIBERATION_LIVE_THOUGHT`（研讨等模型时卡片上的实时进度一行，默认开）。
 
-本机运行时服务端在启动时读入 `ATOMS_ENV_FILE` 指向的文件（`server/config.ts`），已经在环境里设置的变量优先；单元测试与端到端测试不读它，只认显式给的环境。服务器上没有这个文件，环境变量由进程管理器注入。
+本机运行时服务端在启动时读入 `STEWARD_ENV_FILE` 指向的文件（`server/config.ts`），已经在环境里设置的变量优先；单元测试与端到端测试不读它，只认显式给的环境。服务器上没有这个文件，环境变量由进程管理器注入。
 
 ## 11. 优势
 

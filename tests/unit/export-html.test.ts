@@ -37,9 +37,9 @@ describe('assembleExportHtml', () => {
     expect(out.split('</script>')).toHaveLength(2)
   })
 
-  it('桥与运行时同名同异步语义（window.atoms 的 get/set/remove，全部 Promise）', () => {
+  it('桥与运行时同名同异步语义（window.steward 的 get/set/remove，全部 Promise）', () => {
     const out = assembleExportHtml(artifact, {})
-    expect(out).toContain("window.atoms={mode:'export',get:function(key){return call('get'")
+    expect(out).toContain("window.steward={mode:'export',get:function(key){return call('get'")
     expect(out).toContain("set:function(key,value){return call('set'")
     expect(out).toContain("remove:function(key){return call('del'")
     expect(out).toContain('return Promise.resolve(localStorage.getItem(NS+key))')

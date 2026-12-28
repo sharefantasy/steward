@@ -147,7 +147,7 @@ function makeRun(overrides: Partial<RunState>): RunState {
 }
 
 async function makeStore(): Promise<{ store: Store; dir: string; config: Config }> {
-  const dir = await mkdtemp(join(tmpdir(), 'atoms-platform-'))
+  const dir = await mkdtemp(join(tmpdir(), 'steward-platform-'))
   dirs.push(dir)
   const config = makeConfig(dir)
   const store = createStore(config, { now: () => 1_700_000_000_000 })
@@ -164,7 +164,7 @@ async function makePlatform(store: Store, config: Config) {
 
 /** 独立目录 + 已就绪的平台，可调每小时的次数上限、存储上限与预置开关。 */
 async function makeReadyPlatform(opts?: { perHour?: number; presets?: boolean; storage?: number }) {
-  const dir = await mkdtemp(join(tmpdir(), 'atoms-platform-'))
+  const dir = await mkdtemp(join(tmpdir(), 'steward-platform-'))
   dirs.push(dir)
   const config = makeConfig(dir, opts)
   const store = createStore(config)
@@ -728,7 +728,7 @@ describe('readArtifactHtml 与 appData', () => {
     await store.writeArtifact('v:ver1', '<html><head></head><body>hi</body></html>')
 
     const found = await platform.readArtifactHtml(p.id, 'v:ver1', 'preview')
-    expect(found?.html).toContain('window.atoms')
+    expect(found?.html).toContain('window.steward')
     expect(found?.html).toContain('<body>hi</body>')
     expect(await platform.readArtifactHtml(p.id, 'v:missing', 'preview')).toBeNull()
   })
@@ -784,9 +784,9 @@ describe('readArtifactHtml 与 appData', () => {
 
     const preview = await platform.readArtifactHtml(p.id, 'v:ver1', 'preview')
     const verify = await platform.readArtifactHtml(p.id, 'v:ver1', 'verify')
-    expect(preview?.html).toContain('window.__ATOMS_DATA__={"todo.tasks":"[\\"preview-only\\"]"}')
+    expect(preview?.html).toContain('window.__STEWARD_DATA__={"todo.tasks":"[\\"preview-only\\"]"}')
     expect(preview?.html).not.toContain('verify-only')
-    expect(verify?.html).toContain('window.__ATOMS_DATA__={"todo.tasks":"[\\"verify-only\\"]"}')
+    expect(verify?.html).toContain('window.__STEWARD_DATA__={"todo.tasks":"[\\"verify-only\\"]"}')
     expect(verify?.html).not.toContain('preview-only')
   })
 
@@ -814,9 +814,9 @@ describe('readArtifactHtml 与 appData', () => {
       }),
     )
     const found = await platform.readArtifactHtml(p.id, 'v:ver1', 'preview')
-    expect(found?.html).toContain('__atomsDefine("src/main.jsx"')
+    expect(found?.html).toContain('__stewardDefine("src/main.jsx"')
     expect(found?.html).toContain('window.ReactDOM')
-    expect(found?.html).toContain('window.__ATOMS_BOOT__')
+    expect(found?.html).toContain('window.__STEWARD_BOOT__')
     expect(found?.html).toContain('data-test')
   })
 })

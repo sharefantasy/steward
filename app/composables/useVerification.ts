@@ -108,29 +108,29 @@ export function createVerifier(opts: VerifierOptions): Verifier {
   let storageInFlight = 0
   const runWaiters = new Map<number, (outcome: RunOutcome) => void>()
 
-  const bridgeMessage = z.discriminatedUnion('atoms', [
-    z.object({ atoms: z.literal('ready') }),
+  const bridgeMessage = z.discriminatedUnion('steward', [
+    z.object({ steward: z.literal('ready') }),
     z.object({
-      atoms: z.literal('result'),
+      steward: z.literal('result'),
       id: z.number(),
       ok: z.boolean(),
       error: z.string().nullable().optional(),
       errors: z.array(z.string()).optional(),
     }),
-    z.object({ atoms: z.literal('get'), id: z.number(), key: z.string(), scope: z.string().optional() }),
-    z.object({ atoms: z.literal('set'), id: z.number(), key: z.string(), value: z.string().optional(), scope: z.string().optional() }),
-    z.object({ atoms: z.literal('del'), id: z.number(), key: z.string(), scope: z.string().optional() }),
+    z.object({ steward: z.literal('get'), id: z.number(), key: z.string(), scope: z.string().optional() }),
+    z.object({ steward: z.literal('set'), id: z.number(), key: z.string(), value: z.string().optional(), scope: z.string().optional() }),
+    z.object({ steward: z.literal('del'), id: z.number(), key: z.string(), scope: z.string().optional() }),
   ])
   type StorageMessage =
-    | { atoms: 'get'; id: number; key: string; scope?: string }
-    | { atoms: 'set'; id: number; key: string; value?: string; scope?: string }
-    | { atoms: 'del'; id: number; key: string; scope?: string }
+    | { steward: 'get'; id: number; key: string; scope?: string }
+    | { steward: 'set'; id: number; key: string; value?: string; scope?: string }
+    | { steward: 'del'; id: number; key: string; scope?: string }
 
   const valueResponse = z.object({ value: z.string().nullable() })
   const okResponse = z.object({ ok: z.boolean() })
 
   function reply(kind: 'value' | 'saved', id: number, extra: Record<string, unknown>): void {
-    opts.getFrame()?.contentWindow?.postMessage({ atoms: kind, id, ...extra }, '*')
+    opts.getFrame()?.contentWindow?.postMessage({ steward: kind, id, ...extra }, '*')
   }
 
   function scopedKey(scope: string | undefined, key: string): string {
@@ -150,14 +150,14 @@ export function createVerifier(opts: VerifierOptions): Verifier {
     // 标注成 string：避开 Nitro 按现存路由收窄方法名的类型推导（接口路由由别的模块提供）
     const base: string = withBase(`/api/projects/${encodeURIComponent(opts.projectId())}/app-data`)
     try {
-      if (msg.atoms === 'get') {
+      if (msg.steward === 'get') {
         const raw: unknown = await $fetch(base, { query: { key } })
         const res = valueResponse.safeParse(raw)
         if (!res.success) throw new Error('应用数据接口的响应格式不对')
         reply('value', msg.id, { value: res.data.value })
         return
       }
-      if (msg.atoms === 'set') {
+      if (msg.steward === 'set') {
         const raw: unknown = await $fetch(base, { method: 'PUT', body: { key, value: msg.value ?? '' } })
         const res = okResponse.safeParse(raw)
         if (!res.success || !res.data.ok) throw new Error('写入应用数据没有成功')
@@ -170,7 +170,7 @@ export function createVerifier(opts: VerifierOptions): Verifier {
       reply('saved', msg.id, { ok: true })
     } catch (err) {
       // 接口失败回给沙箱处理，不抛到页面上
-      if (msg.atoms === 'get') reply('value', msg.id, { value: null, error: errorText(err) })
+      if (msg.steward === 'get') reply('value', msg.id, { value: null, error: errorText(err) })
       else reply('saved', msg.id, { ok: false, error: errorText(err) })
     } finally {
       storageInFlight -= 1
@@ -248,7 +248,7 @@ export function createVerifier(opts: VerifierOptions): Verifier {
         clearTimeout(timer)
         resolve(outcome)
       })
-      frame.contentWindow?.postMessage({ atoms: 'run', id, steps }, '*')
+      frame.contentWindow?.postMessage({ steward: 'run', id, steps }, '*')
     })
   }
 
@@ -369,13 +369,13 @@ export function createVerifier(opts: VerifierOptions): Verifier {
     const parsed = bridgeMessage.safeParse(event.data)
     if (!parsed.success) return
     const msg = parsed.data
-    if (msg.atoms === 'ready') {
+    if (msg.steward === 'ready') {
       const resolve = readyResolve
       readyResolve = null
       resolve?.()
       return
     }
-    if (msg.atoms === 'result') {
+    if (msg.steward === 'result') {
       const waiter = runWaiters.get(msg.id)
       if (!waiter) return
       runWaiters.delete(msg.id)

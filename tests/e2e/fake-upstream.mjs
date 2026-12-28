@@ -62,7 +62,7 @@ const planJson = JSON.stringify({
     summary: '单文件计数器：一个按钮一个数字，计数经注入的存储桥读写。',
     steps: [
       { title: '初始化工作区', detail: '单文件骨架' },
-      { title: '计数与持久化', detail: '点击加一，经 window.atoms 写入' },
+      { title: '计数与持久化', detail: '点击加一，经 window.steward 写入' },
       { title: '加载恢复', detail: '打开时读取已保存的计数' },
     ],
     decisions: [{ title: '最小实现', reason: '一个按钮一个数字就够' }],

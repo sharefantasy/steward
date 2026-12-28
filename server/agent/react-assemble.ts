@@ -12,9 +12,9 @@ function escapeScriptClose(code: string): string {
 
 /** 相对路径按 vite 习惯解析：补扩展名再查注册表。 */
 const RUNTIME_BOOT = `
-var __atomsModules = {};
-function __atomsDefine(path, factory) { __atomsModules[path] = { factory: factory, exports: null }; }
-function __atomsResolve(from, name) {
+var __stewardModules = {};
+function __stewardDefine(path, factory) { __stewardModules[path] = { factory: factory, exports: null }; }
+function __stewardResolve(from, name) {
   if (name.charAt(0) !== '.') return name;
   // 栈式回退：'..' 弹掉上一段目录，与浏览器 URL/vite 的相对解析一致（2026-12-18 实测：
   // 旧实现把中段 '..' 直接丢弃，src/components/ 引 '../logic.js' 解析成 src/components/logic.js）
@@ -28,18 +28,18 @@ function __atomsResolve(from, name) {
   }
   var base = stack.join('/');
   var cands = [base, base + '.jsx', base + '.js', base + '.css'];
-  for (var i = 0; i < cands.length; i++) { if (Object.prototype.hasOwnProperty.call(__atomsModules, cands[i])) return cands[i]; }
+  for (var i = 0; i < cands.length; i++) { if (Object.prototype.hasOwnProperty.call(__stewardModules, cands[i])) return cands[i]; }
   return base;
 }
-function __atomsRequire(from, name) {
+function __stewardRequire(from, name) {
   if (name === 'react') return window.React;
   if (name === 'react-dom/client') return { createRoot: window.ReactDOM.createRoot };
-  var resolved = __atomsResolve(from, name);
-  var m = __atomsModules[resolved];
+  var resolved = __stewardResolve(from, name);
+  var m = __stewardModules[resolved];
   if (!m) throw new Error('找不到模块：' + name + '（从 ' + from + ' 引入）');
   if (!m.exports) {
     m.exports = {};
-    var localRequire = function (dep) { return __atomsRequire(resolved, dep); };
+    var localRequire = function (dep) { return __stewardRequire(resolved, dep); };
     m.factory(localRequire, m, m.exports);
   }
   return m.exports;
@@ -65,7 +65,7 @@ export function assembleReactHtml(artifact: ReactArtifact): AssembleResult {
     if (path.endsWith('.css')) {
       styles.push(`<style>\n${content.replace(/<\/style/gi, '<\\/style')}\n</style>`)
       // 注册成空模块：import './x.css' 在注册表世界里可解析，样式已进 <style>
-      defines.push(`__atomsDefine(${JSON.stringify(path)}, function (require, module, exports) {});`)
+      defines.push(`__stewardDefine(${JSON.stringify(path)}, function (require, module, exports) {});`)
       continue
     }
     if (/\.jsx?$/.test(path)) {
@@ -76,7 +76,7 @@ export function assembleReactHtml(artifact: ReactArtifact): AssembleResult {
         errors.push(`${path}：${e instanceof Error ? e.message : String(e)}`)
         continue
       }
-      defines.push(`__atomsDefine(${JSON.stringify(path)}, function (require, module, exports) {\n${escapeScriptClose(code)}\n});`)
+      defines.push(`__stewardDefine(${JSON.stringify(path)}, function (require, module, exports) {\n${escapeScriptClose(code)}\n});`)
       continue
     }
   }
@@ -87,7 +87,7 @@ export function assembleReactHtml(artifact: ReactArtifact): AssembleResult {
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<link\b[^>]*>/gi, '')
 
-  const appScript = `<script>\n${RUNTIME_BOOT}\n${defines.join('\n')}\n__atomsRequire(null, ${JSON.stringify(artifact.entry)});\n</script>`
+  const appScript = `<script>\n${RUNTIME_BOOT}\n${defines.join('\n')}\n__stewardRequire(null, ${JSON.stringify(artifact.entry)});\n</script>`
   let html = shell
   const headEnd = html.toLowerCase().indexOf('</head>')
   if (headEnd !== -1) html = html.slice(0, headEnd) + styles.join('\n') + '\n' + html.slice(headEnd)

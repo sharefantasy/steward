@@ -32,7 +32,7 @@ afterEach(async () => {
 
 describe('平台层 × 流水线：队列的衔接', () => {
   it('上一轮收尾时取出的排队消息会被接着执行：两条排队的消息一条改出 Version 2，一条只得到回答', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'atoms-seam-'))
+    const dir = await mkdtemp(join(tmpdir(), 'steward-seam-'))
     dirs.push(dir)
     const config = { ...testConfig({ queueWaitSeconds: 30, runSeconds: 30 }), dataDir: dir, presetsEnabled: false }
     const store = createStore(config)

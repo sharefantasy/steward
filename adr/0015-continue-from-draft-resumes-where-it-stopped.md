@@ -13,7 +13,7 @@ scope: [product]
 evidence_refs:
   - path: docs/design/use-cases.md
     note: "§3 草稿的来去，§6.5 停止与草稿的时序，§9 没选的做法与代价，BR-12"
-  - path: docs/design/atoms-feature-comparison.md
+  - path: docs/competitive/atoms-feature-comparison.md
     note: "§4 缺口二"
   - path: docs/design/ui-design.md
     note: "§4.4 草稿卡片，§9 草稿卡片的文案"

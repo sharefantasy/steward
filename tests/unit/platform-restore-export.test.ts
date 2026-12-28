@@ -89,7 +89,7 @@ const busyRun: RunState = {
 }
 
 async function makeReady() {
-  const dir = await mkdtemp(join(tmpdir(), 'atoms-restore-'))
+  const dir = await mkdtemp(join(tmpdir(), 'steward-restore-'))
   dirs.push(dir)
   const config = makeConfig(dir)
   const store = createStore(config)
@@ -191,7 +191,7 @@ describe('exportVersion', () => {
 
     expect(out.filename).toBe('demo-app-version-1.html')
     expect(out.html).toContain('MARKER-V1')
-    expect(out.html).toContain('window.atoms=')
+    expect(out.html).toContain('window.steward=')
     expect(out.html).toContain('买咖啡豆')
     const after = (await store.get(p.id))!
     expect(after.versions).toHaveLength(2)

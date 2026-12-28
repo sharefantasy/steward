@@ -16,7 +16,7 @@
 ```mermaid
 flowchart LR
     U(["平台使用者"])
-    subgraph SYS["Atoms Demo"]
+    subgraph SYS["Steward"]
         direction TB
         G0(["UC-01 打开首页<br/>UC-14 切换界面语言<br/>UC-17 打开预置示例"])
         G1(["UC-02 发送第一句话<br/>创建项目"])

@@ -28,7 +28,7 @@ flowchart LR
     end
     R --> A["装配器 assemble<br/>sucrase 只做字符串变换"]
     A --> P["自包含 HTML<br/>vendored React + 模块注册表"]
-    P --> RT["注入运行时<br/>沙箱 + localStorage 垫片 + atoms 桥"]
+    P --> RT["注入运行时<br/>沙箱 + localStorage 垫片 + steward 桥"]
     H --> RT
     RT --> IF["预览 iframe / 验证"]
     R --> Z["导出 zip<br/>vite 标准 React 工程"]
@@ -42,10 +42,10 @@ flowchart LR
 
 `server/agent/react-assemble.ts`：
 
-1. **JSX/ESM → 浏览器可跑的注册表模块**：每个 `.jsx`/`.js` 过 sucrase（`transforms: ['jsx', 'imports']`，经典 JSX 运行时），产出包进模块注册表 `__atomsDefine(path, factory)`，`__atomsRequire` 解析相对路径与裸模块名。sucrase 是纯字符串变换库——**变换不是执行**，生成物代码仍然只在浏览器沙箱里跑（不变量 3）。
+1. **JSX/ESM → 浏览器可跑的注册表模块**：每个 `.jsx`/`.js` 过 sucrase（`transforms: ['jsx', 'imports']`，经典 JSX 运行时），产出包进模块注册表 `__stewardDefine(path, factory)`，`__stewardRequire` 解析相对路径与裸模块名。sucrase 是纯字符串变换库——**变换不是执行**，生成物代码仍然只在浏览器沙箱里跑（不变量 3）。
 2. **vendored React**：`server/agent/react-vendor/` 提交 react 与 react-dom 的 UMD 产物（18.3.1，MIT，随仓库带 LICENSE 说明），内联为经典脚本，先 react 后 react-dom。注册表把 `react` / `react-dom` / `react-dom/client` 映射到全局并补 `.default`（sucrase 的 interopRequireDefault 需要）。版本固定、不打 CDN——与"自包含、不引用外部资源"的既有规则一致。
 3. **CSS**：`src/*.css` 注入 `<style>`，同时注册为空模块（`import './x.css'` 不炸）。
-4. **壳**：模型的 `index.html` 作壳，去掉其中的 `<script>`，注入上述全部内容；装配结果再过既有的 `injectRuntime`（沙箱、localStorage 垫片、atoms 桥原样组合，ADR-0030 直接沿用）。
+4. **壳**：模型的 `index.html` 作壳，去掉其中的 `<script>`，注入上述全部内容；装配结果再过既有的 `injectRuntime`（沙箱、localStorage 垫片、steward 桥原样组合，ADR-0030 直接沿用）。
 
 新增依赖仅 sucrase（JSX 解析器不可能三十行自己写）；React 以 vendored 文件入库，不进平台依赖。
 

@@ -85,13 +85,13 @@ interface EnvInit {
   elementWaitMs?: number
   /** document.querySelector 的返回值；不给就是找不到任何元素 */
   querySelector?: (selector: string) => unknown
-  /** localStorage 垫片的启动快照（__ATOMS_DATA__，ADR-0030） */
+  /** localStorage 垫片的启动快照（__STEWARD_DATA__，ADR-0030） */
   snapshot?: Record<string, string>
   /** 额外放进沙箱的全局（比如假的 HTMLInputElement） */
   globals?: Record<string, unknown>
 }
 
-interface FakeAtoms {
+interface FakeSteward {
   mode: string
   get(key: string): Promise<unknown>
   set(key: string, value: string): Promise<unknown>
@@ -149,12 +149,12 @@ function makeEnv(init: EnvInit = {}) {
     for (const fn of listeners.get(type) ?? []) fn(ev as { data?: unknown; source?: unknown })
   }
   const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-  const atoms = win.atoms as FakeAtoms
-  return { sent, win, atoms, dispatch, fireWindowEvent, flush }
+  const steward = win.steward as FakeSteward
+  return { sent, win, steward, dispatch, fireWindowEvent, flush }
 }
 
 function findSent(env: ReturnType<typeof makeEnv>, kind: string): Record<string, unknown> {
-  const msg = env.sent.find((m) => m['atoms'] === kind)
+  const msg = env.sent.find((m) => m['steward'] === kind)
   expect(msg).toBeDefined()
   return msg as Record<string, unknown>
 }
@@ -166,34 +166,34 @@ afterEach(() => {
 describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
   it('readyState 已完成时立即向父页面发 ready', () => {
     const env = makeEnv()
-    expect(env.sent).toContainEqual({ atoms: 'ready' })
+    expect(env.sent).toContainEqual({ steward: 'ready' })
   })
 
   it('run 收到未知步骤类型立即回复失败', async () => {
     const env = makeEnv()
-    env.dispatch({ atoms: 'run', id: 7, steps: [{ type: 'hover', selector: 'x' }] })
+    env.dispatch({ steward: 'run', id: 7, steps: [{ type: 'hover', selector: 'x' }] })
     await env.flush()
     const result = findSent(env, 'result')
-    expect(result).toMatchObject({ atoms: 'result', id: 7, ok: false })
+    expect(result).toMatchObject({ steward: 'result', id: 7, ok: false })
     expect(String(result['error'])).toContain('未知的步骤类型')
     expect(Array.isArray(result['errors'])).toBe(true)
   })
 
   it('expect：元素在但没有目标文字时，报"里没有找到文字"', async () => {
     const env = makeEnv({ elements: [{ textContent: '买酱油' }], expectWaitMs: 300 })
-    env.dispatch({ atoms: 'run', id: 1, steps: [{ type: 'expect', selector: '[data-test=task]', text: '买牛奶' }] })
+    env.dispatch({ steward: 'run', id: 1, steps: [{ type: 'expect', selector: '[data-test=task]', text: '买牛奶' }] })
     // 轮询到上限（这里改成 300 毫秒）还没等到才报错
     await new Promise((resolve) => setTimeout(resolve, 600))
     const result = findSent(env, 'result')
-    expect(result).toMatchObject({ atoms: 'result', id: 1, ok: false, error: '[data-test=task] 里没有找到文字"买牛奶"' })
+    expect(result).toMatchObject({ steward: 'result', id: 1, ok: false, error: '[data-test=task] 里没有找到文字"买牛奶"' })
   })
 
   it('expect：数量不符时报"期望 N 个 …，实际 M 个"', async () => {
     const env = makeEnv({ expectWaitMs: 300 })
-    env.dispatch({ atoms: 'run', id: 2, steps: [{ type: 'expect', selector: '[data-test=task]', count: 1 }] })
+    env.dispatch({ steward: 'run', id: 2, steps: [{ type: 'expect', selector: '[data-test=task]', count: 1 }] })
     await new Promise((resolve) => setTimeout(resolve, 600))
     const result = findSent(env, 'result')
-    expect(result).toMatchObject({ atoms: 'result', id: 2, ok: false, error: '期望 1 个 [data-test=task]，实际 0 个' })
+    expect(result).toMatchObject({ steward: 'result', id: 2, ok: false, error: '期望 1 个 [data-test=task]，实际 0 个' })
   })
 
   it('expect：text 与 count 同时给时，count 数的是包含这段文字的元素（模型写"出现 0 次"表达不显示）', async () => {
@@ -201,9 +201,9 @@ describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
     const elements = [{ textContent: '任务A' }, { textContent: '任务C' }]
     const run = async (step: Record<string, unknown>) => {
       const env = makeEnv({ elements, expectWaitMs: 200 })
-      env.dispatch({ atoms: 'run', id: 3, steps: [{ type: 'expect', selector: '[data-test=todo-item]', ...step }] })
-      await vi.waitFor(() => expect(env.sent.some((m) => m['atoms'] === 'result')).toBe(true))
-      return env.sent.find((m) => m['atoms'] === 'result')
+      env.dispatch({ steward: 'run', id: 3, steps: [{ type: 'expect', selector: '[data-test=todo-item]', ...step }] })
+      await vi.waitFor(() => expect(env.sent.some((m) => m['steward'] === 'result')).toBe(true))
+      return env.sent.find((m) => m['steward'] === 'result')
     }
     expect(await run({ text: '任务A', count: 1 })).toMatchObject({ ok: true })
     expect(await run({ text: '任务B', count: 0 })).toMatchObject({ ok: true })
@@ -219,7 +219,7 @@ describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
   })
 
   it('click：元素稍后才出现（应用先读数据再渲染）时等它出现再点', async () => {
-    // 实测（2026-12-17）：生成的应用常在 await window.atoms.get(...) 之后才渲染出控件
+    // 实测（2026-12-17）：生成的应用常在 await window.steward.get(...) 之后才渲染出控件
     let clicks = 0
     let lookups = 0
     const env = makeEnv({
@@ -228,19 +228,19 @@ describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
         return selector === '[data-test=add-button]' && lookups > 3 ? { click: () => { clicks += 1 } } : null
       },
     })
-    env.dispatch({ atoms: 'run', id: 8, steps: [{ type: 'click', selector: '[data-test=add-button]' }] })
+    env.dispatch({ steward: 'run', id: 8, steps: [{ type: 'click', selector: '[data-test=add-button]' }] })
     await new Promise((resolve) => setTimeout(resolve, 700))
-    const result = env.sent.filter((m) => m['atoms'] === 'result')[0]
-    expect(result).toMatchObject({ atoms: 'result', id: 8, ok: true })
+    const result = env.sent.filter((m) => m['steward'] === 'result')[0]
+    expect(result).toMatchObject({ steward: 'result', id: 8, ok: true })
     expect(clicks).toBe(1)
   })
 
   it('click：等满上限还没有元素，报"找不到元素"', async () => {
     const env = makeEnv({ elementWaitMs: 300 })
-    env.dispatch({ atoms: 'run', id: 9, steps: [{ type: 'click', selector: '[data-test=late]' }] })
+    env.dispatch({ steward: 'run', id: 9, steps: [{ type: 'click', selector: '[data-test=late]' }] })
     await new Promise((resolve) => setTimeout(resolve, 700))
-    const result = env.sent.filter((m) => m['atoms'] === 'result')[0]
-    expect(result).toMatchObject({ atoms: 'result', id: 9, ok: false, error: '找不到元素 [data-test=late]' })
+    const result = env.sent.filter((m) => m['steward'] === 'result')[0]
+    expect(result).toMatchObject({ steward: 'result', id: 9, ok: false, error: '找不到元素 [data-test=late]' })
   })
 
   it('动作之前等元素的上限是 3 秒', () => {
@@ -296,7 +296,7 @@ describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
       expectWaitMs: 200,
     })
     env.dispatch({
-      atoms: 'run',
+      steward: 'run',
       id: 11,
       steps: [
         { type: 'type', selector: '[data-test=new-todo-input]', value: '任务A' },
@@ -310,70 +310,70 @@ describe('RUNTIME_SOURCE（vm 里的假环境）', () => {
     })
     await new Promise((resolve) => setTimeout(resolve, 700))
     const result = findSent(env, 'result')
-    expect(result).toMatchObject({ atoms: 'result', id: 11, ok: true })
+    expect(result).toMatchObject({ steward: 'result', id: 11, ok: true })
     expect(items.map((i) => i.textContent)).toEqual(['任务A', '任务B', '任务C'])
   })
 
   it('捕获 window 的 error 事件，随下一轮 result 回报并清空', async () => {
     const env = makeEnv()
     env.fireWindowEvent('error', { message: 'boom', filename: 'app.html', lineno: 12 })
-    env.dispatch({ atoms: 'run', id: 3, steps: [{ type: 'wait', ms: 1 }] })
+    env.dispatch({ steward: 'run', id: 3, steps: [{ type: 'wait', ms: 1 }] })
     // 步骤之间有 50 毫秒的提交等待（STEP_SETTLE_MS），结果要等它过了才回
     await new Promise((resolve) => setTimeout(resolve, 120))
     const result = findSent(env, 'result')
-    expect(result).toMatchObject({ atoms: 'result', id: 3, ok: true, error: null })
+    expect(result).toMatchObject({ steward: 'result', id: 3, ok: true, error: null })
     expect(result['errors']).toEqual(['boom (app.html:12)'])
     // 回复后清空：第二轮的 errors 为空
-    env.dispatch({ atoms: 'run', id: 4, steps: [] })
+    env.dispatch({ steward: 'run', id: 4, steps: [] })
     await env.flush()
-    const second = env.sent.filter((m) => m['atoms'] === 'result')[1]
-    expect(second).toMatchObject({ atoms: 'result', id: 4, ok: true, errors: [] })
+    const second = env.sent.filter((m) => m['steward'] === 'result')[1]
+    expect(second).toMatchObject({ steward: 'result', id: 4, ok: true, errors: [] })
   })
 
   it('run 消息来自非父页面时被忽略', async () => {
     const env = makeEnv()
-    env.dispatch({ atoms: 'run', id: 5, steps: [{ type: 'bogus' }] }, { strange: true })
+    env.dispatch({ steward: 'run', id: 5, steps: [{ type: 'bogus' }] }, { strange: true })
     await env.flush()
-    expect(env.sent.some((m) => m['atoms'] === 'result')).toBe(false)
+    expect(env.sent.some((m) => m['steward'] === 'result')).toBe(false)
   })
 
   it('set：发出带 scope 的请求，saved.ok 后兑现；失败时带错误文字拒绝', async () => {
     const env = makeEnv()
-    const p1 = env.atoms.set('tasks', '[]')
+    const p1 = env.steward.set('tasks', '[]')
     const msg = findSent(env, 'set')
-    expect(msg).toMatchObject({ atoms: 'set', key: 'tasks', value: '[]', scope: 'app' })
-    env.dispatch({ atoms: 'saved', id: msg['id'] as number, ok: true })
+    expect(msg).toMatchObject({ steward: 'set', key: 'tasks', value: '[]', scope: 'app' })
+    env.dispatch({ steward: 'saved', id: msg['id'] as number, ok: true })
     await expect(p1).resolves.toBe(true)
 
-    const p2 = env.atoms.set('tasks', '[]')
-    const second = env.sent.filter((m) => m['atoms'] === 'set')[1]
+    const p2 = env.steward.set('tasks', '[]')
+    const second = env.sent.filter((m) => m['steward'] === 'set')[1]
     expect(second).toBeDefined()
-    env.dispatch({ atoms: 'saved', id: second!['id'] as number, ok: false, error: '存储已满' })
+    env.dispatch({ steward: 'saved', id: second!['id'] as number, ok: false, error: '存储已满' })
     await expect(p2).rejects.toThrow('存储已满')
   })
 
   it('get：收到 value 后兑现为字符串；verify 模式下 scope 是 verify', async () => {
     const env = makeEnv({ mode: 'verify' })
-    expect(env.atoms.mode).toBe('verify')
-    const p = env.atoms.get('draft')
+    expect(env.steward.mode).toBe('verify')
+    const p = env.steward.get('draft')
     const msg = findSent(env, 'get')
-    expect(msg).toMatchObject({ atoms: 'get', key: 'draft', scope: 'verify' })
-    env.dispatch({ atoms: 'value', id: msg['id'] as number, value: 'hello' })
+    expect(msg).toMatchObject({ steward: 'get', key: 'draft', scope: 'verify' })
+    env.dispatch({ steward: 'value', id: msg['id'] as number, value: 'hello' })
     await expect(p).resolves.toBe('hello')
   })
 
   it('不在 iframe 里：get 直接得到 null，set 直接拒绝', async () => {
     const env = makeEnv({ standalone: true })
     expect(env.sent).toEqual([])
-    await expect(env.atoms.get('k')).resolves.toBeNull()
-    await expect(env.atoms.set('k', 'v')).rejects.toThrow()
+    await expect(env.steward.get('k')).resolves.toBeNull()
+    await expect(env.steward.set('k', 'v')).rejects.toThrow()
   })
 
   it('get 10 秒没有收到父页面回复就拒绝（假定时器）', async () => {
     vi.useFakeTimers()
     const env = makeEnv()
     let rejection: unknown = null
-    const p = env.atoms.get('tasks').catch((e: unknown) => {
+    const p = env.steward.get('tasks').catch((e: unknown) => {
       rejection = e
       return null
     })
@@ -403,14 +403,14 @@ describe('localStorage 垫片（ADR-0030）', () => {
     expect(ls.length).toBe(2)
     expect(ls.key(1)).toBe('b')
     await env.flush()
-    expect(env.sent).toContainEqual({ atoms: 'set', id: 1, key: 'a', value: '2', scope: 'app' })
-    expect(env.sent).toContainEqual({ atoms: 'set', id: 2, key: 'b', value: '3', scope: 'app' })
+    expect(env.sent).toContainEqual({ steward: 'set', id: 1, key: 'a', value: '2', scope: 'app' })
+    expect(env.sent).toContainEqual({ steward: 'set', id: 2, key: 'b', value: '3', scope: 'app' })
     // 同键串行（见下一个用例）：set a 落地（收到 saved）之前，del a 排队不发
-    env.dispatch({ atoms: 'saved', id: 1, ok: true })
+    env.dispatch({ steward: 'saved', id: 1, ok: true })
     ls.removeItem('a')
     expect(ls.getItem('a')).toBeNull()
     await env.flush()
-    expect(env.sent).toContainEqual({ atoms: 'del', id: 3, key: 'a', scope: 'app' })
+    expect(env.sent).toContainEqual({ steward: 'del', id: 3, key: 'a', scope: 'app' })
   })
 
   it('同一个键连续写：上一个写没落地前不发下一个，未上路的写合并成最新一条', async () => {
@@ -420,29 +420,29 @@ describe('localStorage 垫片（ADR-0030）', () => {
     const ls = env.win.localStorage as Storage
     ls.setItem('count', '1')
     await env.flush()
-    expect(env.sent.filter((m) => m['atoms'] === 'set')).toHaveLength(1)
+    expect(env.sent.filter((m) => m['steward'] === 'set')).toHaveLength(1)
 
     // 第一个写还在路上，又写两次：不并发发第二个写，内存里已是最新值
     ls.setItem('count', '2')
     ls.setItem('count', '3')
     await env.flush()
     expect(ls.getItem('count')).toBe('3')
-    expect(env.sent.filter((m) => m['atoms'] === 'set')).toHaveLength(1)
+    expect(env.sent.filter((m) => m['steward'] === 'set')).toHaveLength(1)
 
     // 第一个写收到 saved 之后，才把合并后的最新值发出去
-    env.dispatch({ atoms: 'saved', id: 1, ok: true })
+    env.dispatch({ steward: 'saved', id: 1, ok: true })
     await env.flush()
-    const sets = env.sent.filter((m) => m['atoms'] === 'set')
+    const sets = env.sent.filter((m) => m['steward'] === 'set')
     expect(sets).toHaveLength(2)
     expect(sets[1]!['value']).toBe('3')
 
     // set 在路上时 removeItem：落地后补发 del
     ls.removeItem('count')
     await env.flush()
-    expect(env.sent.filter((m) => m['atoms'] === 'del')).toHaveLength(0)
-    env.dispatch({ atoms: 'saved', id: 2, ok: true })
+    expect(env.sent.filter((m) => m['steward'] === 'del')).toHaveLength(0)
+    env.dispatch({ steward: 'saved', id: 2, ok: true })
     await env.flush()
-    expect(env.sent.filter((m) => m['atoms'] === 'del')).toHaveLength(1)
+    expect(env.sent.filter((m) => m['steward'] === 'del')).toHaveLength(1)
   })
 
   it('verify 模式下写操作照发 verify scope（父页面按前缀落库）', async () => {
@@ -451,7 +451,7 @@ describe('localStorage 垫片（ADR-0030）', () => {
     expect(ls.getItem('k')).toBe('v')
     ls.setItem('k', 'v2')
     await env.flush()
-    expect(env.sent).toContainEqual({ atoms: 'set', id: 1, key: 'k', value: 'v2', scope: 'verify' })
+    expect(env.sent).toContainEqual({ steward: 'set', id: 1, key: 'k', value: 'v2', scope: 'verify' })
   })
 
   it('clear 清掉全部键并逐键发 del', async () => {
@@ -461,7 +461,7 @@ describe('localStorage 垫片（ADR-0030）', () => {
     expect(ls.length).toBe(0)
     expect(ls.getItem('a')).toBeNull()
     await env.flush()
-    const dels = env.sent.filter((m) => m['atoms'] === 'del').map((m) => m['key'])
+    const dels = env.sent.filter((m) => m['steward'] === 'del').map((m) => m['key'])
     expect(dels.sort()).toEqual(['a', 'b'])
   })
 

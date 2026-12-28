@@ -15,13 +15,13 @@ MODEL_API_KEY=
 LIMIT_RETRIES=3
 `,
       local: 'MODEL_API_KEY=test-key\nLIMIT_RETRIES=5\n',
-      server: 'MODEL_API_KEY=test-server-key\nATOMS_IMAGE=atoms-demo:old\n',
-      forced: { ATOMS_IMAGE: 'atoms-demo:new', COMPOSE_FILE: 'compose.yaml' },
+      server: 'MODEL_API_KEY=test-server-key\nSTEWARD_IMAGE=steward:old\n',
+      forced: { STEWARD_IMAGE: 'steward:new', COMPOSE_FILE: 'compose.yaml' },
     })
     expect(merged.MODEL_API_KEY).toBe('test-server-key') // 服务器上改过的 Key 不被部署抹掉
     expect(merged.LIMIT_RETRIES).toBe('5') // 开发机的值种子进服务器
     expect(merged.MODEL_NAME).toBe('glm-5.3') // 示例默认兜底
-    expect(merged.ATOMS_IMAGE).toBe('atoms-demo:new') // 本次发布的标签
+    expect(merged.STEWARD_IMAGE).toBe('steward:new') // 本次发布的标签
     expect(merged.COMPOSE_FILE).toBe('compose.yaml')
   })
 
@@ -29,11 +29,11 @@ LIMIT_RETRIES=3
     const merged = mergeDeployEnv({
       example: `MODEL_API_KEY=\n`,
       local: `MODEL_API_KEY=test-key\n`,
-      server: `MODEL_API_KEY=\nATOMS_IMAGE=atoms-demo:old\n`,
-      forced: { ATOMS_IMAGE: 'atoms-demo:new' },
+      server: `MODEL_API_KEY=\nSTEWARD_IMAGE=steward:old\n`,
+      forced: { STEWARD_IMAGE: 'steward:new' },
     })
     expect(merged.MODEL_API_KEY).toBe('test-key')
-    expect(merged.ATOMS_IMAGE).toBe('atoms-demo:new')
+    expect(merged.STEWARD_IMAGE).toBe('steward:new')
   })
 
   it('服务器上配置过的值不被开发机或示例抹掉', () => {

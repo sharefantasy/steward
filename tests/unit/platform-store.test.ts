@@ -56,7 +56,7 @@ afterEach(async () => {
 })
 
 async function makeStore() {
-  const dir = await mkdtemp(join(tmpdir(), 'atoms-store-'))
+  const dir = await mkdtemp(join(tmpdir(), 'steward-store-'))
   dirs.push(dir)
   const store = createStore(makeConfig(dir), { now: () => 1_700_000_000_000 })
   await store.init()

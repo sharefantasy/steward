@@ -69,7 +69,7 @@ describe('react 装配器（react-assemble）', () => {
     expect(res.errors).toEqual([])
     expect(res.ok).toBe(true)
     expect(res.html).toContain('window.ReactDOM')
-    expect(res.html).toContain('__atomsDefine("src/main.jsx"')
+    expect(res.html).toContain('__stewardDefine("src/main.jsx"')
     expect(res.html).toContain('<style>')
     expect(res.html).toContain('font-size: 16px')
     expect(res.html).not.toContain('src="/src/main.jsx"')
@@ -90,7 +90,7 @@ describe('react 装配器（react-assemble）', () => {
     }
     const res = assembleReactHtml({ kind: 'react', entry: 'src/main.jsx', files: tricky })
     expect(res.errors).toEqual([])
-    const app = res.html.slice(res.html.indexOf('__atomsDefine'))
+    const app = res.html.slice(res.html.indexOf('__stewardDefine'))
     expect(app).not.toContain('</script>\n});')
   })
 
@@ -114,7 +114,7 @@ export default function Board() {
     }
     const res = assembleReactHtml({ kind: 'react', entry: 'src/main.jsx', files })
     expect(res.errors).toEqual([])
-    const start = res.html.indexOf('var __atomsModules')
+    const start = res.html.indexOf('var __stewardModules')
     const end = res.html.indexOf('</script>', start)
     const appScript = res.html.slice(start, end)
     const rendered: unknown[] = []
@@ -144,7 +144,7 @@ export default function Board() {
   it('装配产物里的应用代码可执行：注册表 + React 在 node 里跑到渲染（RA-1 的行为面）', async () => {
     const res = assembleReactHtml({ kind: 'react', entry: 'src/main.jsx', files: FILES })
     // 取出应用脚本（注册表 + 入口），配假的 window/document/React，验证模块系统与 JSX 产物真的能跑
-    const start = res.html.indexOf('var __atomsModules')
+    const start = res.html.indexOf('var __stewardModules')
     const end = res.html.indexOf('</script>', start)
     const appScript = res.html.slice(start, end)
     const rendered: unknown[] = []

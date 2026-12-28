@@ -94,49 +94,49 @@ describe('runBuildCheck（八项构建层检查）', () => {
   })
 
   it('同时用了 localStorage 与存储桥：不在这里拦，交给行为层验证', () => {
-    const items = check(GOOD.replace('const a = 1;', "let a = []; try { a = JSON.parse(localStorage.getItem('k')) } catch (e) { a = await window.atoms.get('k') }"))
+    const items = check(GOOD.replace('const a = 1;', "let a = []; try { a = JSON.parse(localStorage.getItem('k')) } catch (e) { a = await window.steward.get('k') }"))
     expect(items.find((i) => i.id === 'storage')?.passed).toBe(true)
   })
 
-  it('数据经 window.atoms 存取：storage 项通过', () => {
-    const items = check(GOOD.replace('const a = 1;', "const a = await window.atoms.get('k');"))
+  it('数据经 window.steward 存取：storage 项通过', () => {
+    const items = check(GOOD.replace('const a = 1;', "const a = await window.steward.get('k');"))
     expect(items.find((i) => i.id === 'storage')?.passed).toBe(true)
   })
 
-  it('存储桥上调了不存在的方法（实测 2026-12-17：模型写了 window.atoms.setItem / getItem，数据存不进去）：storage 项不通过，原因里列出方法名与正确的调用', () => {
+  it('存储桥上调了不存在的方法（实测 2026-12-17：模型写了 window.steward.setItem / getItem，数据存不进去）：storage 项不通过，原因里列出方法名与正确的调用', () => {
     const html = GOOD.replace(
       'const a = 1;',
-      "function save(p){ window.atoms.setItem(KEY, p); } function load(){ return window.atoms.getItem(KEY); } const a = load();",
+      "function save(p){ window.steward.setItem(KEY, p); } function load(){ return window.steward.getItem(KEY); } const a = load();",
     )
     const items = check(html)
     const storage = items.find((i) => i.id === 'storage')
     expect(storage?.passed).toBe(false)
     expect(storage?.detail).toContain('setItem、getItem')
-    expect(storage?.detail).toContain('await window.atoms.get(key)')
-    expect(storage?.detail).toContain('await window.atoms.set(key, value)')
+    expect(storage?.detail).toContain('await window.steward.get(key)')
+    expect(storage?.detail).toContain('await window.steward.set(key, value)')
     expect(allPassed(items)).toBe(false)
   })
 
-  it('读存储桥没有 await 就赋值或直接解析（实测 2026-12-17：raw = window.atoms.get(KEY) 之后 JSON.parse(raw)，读到的永远是空的）：storage 项不通过，原因里写明要 await', () => {
+  it('读存储桥没有 await 就赋值或直接解析（实测 2026-12-17：raw = window.steward.get(KEY) 之后 JSON.parse(raw)，读到的永远是空的）：storage 项不通过，原因里写明要 await', () => {
     for (const code of [
-      'function load(){ var raw; raw = window.atoms.get(KEY); return JSON.parse(raw); } const a = load();',
-      "const a = JSON.parse(window.atoms.get('k') ?? '[]');",
+      'function load(){ var raw; raw = window.steward.get(KEY); return JSON.parse(raw); } const a = load();',
+      "const a = JSON.parse(window.steward.get('k') ?? '[]');",
     ]) {
       const items = check(GOOD.replace('const a = 1;', code))
       const storage = items.find((i) => i.id === 'storage')
       expect(storage?.passed, code).toBe(false)
-      expect(storage?.detail).toContain('await window.atoms.get(key)')
+      expect(storage?.detail).toContain('await window.steward.get(key)')
       expect(allPassed(items)).toBe(false)
     }
   })
 
   it('存储桥的正确调用（含可选链、空白、括号、.then）与方括号写法不算问题', () => {
     for (const code of [
-      "const a = await window.atoms?.get('k'); await window.atoms.set('k', 'v'); await window.atoms.remove('k');",
-      'const b = await window . atoms . get(\'k\');',
-      "const c = JSON.parse((await window.atoms.get('k')) ?? '[]'); let raw = await window.atoms.get('k') ?? '[]';",
-      "function load(){ return window.atoms.get('k'); } window.atoms.get('k').then((v) => { const d = v; });",
-      "window.atoms[KEY] = 'v'; const e = window.atomsAdapter.load(); const f = atoms.read();",
+      "const a = await window.steward?.get('k'); await window.steward.set('k', 'v'); await window.steward.remove('k');",
+      'const b = await window . steward . get(\'k\');',
+      "const c = JSON.parse((await window.steward.get('k')) ?? '[]'); let raw = await window.steward.get('k') ?? '[]';",
+      "function load(){ return window.steward.get('k'); } window.steward.get('k').then((v) => { const d = v; });",
+      "window.steward[KEY] = 'v'; const e = window.stewardAdapter.load(); const f = steward.read();",
     ]) {
       const items = check(GOOD.replace('const a = 1;', code))
       expect(items.find((i) => i.id === 'storage')?.passed, code).toBe(true)

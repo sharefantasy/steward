@@ -1,4 +1,4 @@
-# Atoms Demo
+# Steward
 
 用一句话描述你想要的应用，平台里的智能体把它做成标准 React 多文件工程：左边是它的工作过程（规格 → 计划 → 写代码 → 构建检查 → 行为验证 → 版本 → 收尾汇报），右边是生成物的实时预览（服务端纯变换装配，沙箱里跑，不在服务端执行）。可以继续追加修改、随时回看与恢复版本、把成果导出带走，无需注册。
 
@@ -49,7 +49,7 @@ npm run dev            # http://localhost:3000
 | `MODEL_NAME` `MODEL_BASE_URL` `MODEL_API_KEY` `MODEL_THINKING` `MODEL_REASONING_EFFORT` `MODEL_MAX_OUTPUT_TOKENS` `MODEL_JSON_MODE` | 模型（OpenAI 兼容接口）；思考档位默认 `low`，输出上限是思考与正文之和，要 JSON 的调用默认用接口的 JSON 模式 |
 | `MODEL_BACKUP_NAME` `MODEL_BACKUP_BASE_URL` `MODEL_BACKUP_API_KEY` | 备用通道，可选 |
 | `LIMIT_*` | 并发、频率、次数、时长、大小等各类上限 |
-| `ATOMS_DATA_DIR` `PRESETS_ENABLED` `DEMO_CARD_DELAY_MIN_MS` `DEMO_CARD_DELAY_MAX_MS` `PORT` `ATOMS_ENV_FILE` | 数据目录、预置示例、演示模式的节奏、端口、本机环境变量文件的位置 |
+| `STEWARD_DATA_DIR` `PRESETS_ENABLED` `DEMO_CARD_DELAY_MIN_MS` `DEMO_CARD_DELAY_MAX_MS` `PORT` `STEWARD_ENV_FILE` | 数据目录、预置示例、演示模式的节奏、端口、本机环境变量文件的位置 |
 | `TEAM_DELIBERATION` | 第 2 步的团队研讨，默认开；设为 `false` 回到没有研讨的流程 |
 | `DELIBERATION_LIVE_THOUGHT` | 研讨等模型时，正在发言的卡片上有一行实时进度（思考流或已写字数），默认开；演示模式没有模型，也就没有它 |
 | `AUTO_RECOVER_ROUNDS` | 不通过时运行内自动继续的轮数上限，默认 2；0 = 不自动继续 |
@@ -71,12 +71,12 @@ npm run dev            # http://localhost:3000
 | 变量 | 含义 | 缺省 |
 |---|---|---|
 | `DEPLOY_SSH` | 目标服务器的 SSH 地址（`user@host`），三个子命令都要 | 必填 |
-| `DEPLOY_DIR` | 服务器上的部署目录（家目录相对路径或绝对路径） | `~/atoms-demo` |
+| `DEPLOY_DIR` | 服务器上的部署目录（家目录相对路径或绝对路径） | `~/steward` |
 | `DEPLOY_SSH_ARGS` | 附加的 ssh 参数（端口、私钥等） | 空 |
-| `ATOMS_HOST` | 对外访问的地址；给出时自动叠加入口网关（Traefik）的路由 | 无（只映射宿主机回环） |
-| `ATOMS_BASE_PATH` | 应用挂在网关下的子路径（如 `/atoms`）：构建期烧进镜像，页面、资源与接口整体住在这个前缀下，不占域根；走 Traefik 入口时必填 | 无（根路径） |
-| `TRAEFIK_NETWORK` | 入口网关所在的 docker 网络；与 `ATOMS_HOST` 同时给出才启用叠加 | 无 |
-| `ATOMS_IMAGE_TAG` | 本次发布的镜像标签 | 按发布时间生成 |
+| `STEWARD_HOST` | 对外访问的地址；给出时自动叠加入口网关（Traefik）的路由 | 无（只映射宿主机回环） |
+| `STEWARD_BASE_PATH` | 应用挂在网关下的子路径（如 `/steward`）：构建期烧进镜像，页面、资源与接口整体住在这个前缀下，不占域根；走 Traefik 入口时必填 | 无（根路径） |
+| `TRAEFIK_NETWORK` | 入口网关所在的 docker 网络；与 `STEWARD_HOST` 同时给出才启用叠加 | 无 |
+| `STEWARD_IMAGE_TAG` | 本次发布的镜像标签 | 按发布时间生成 |
 | `DEPLOY_KEEP_IMAGES` | 服务器上保留的最近镜像数（供回滚，其余清理） | `3` |
 | `DEPLOY_ENV_FILE` | 开发机上部署配置文件的位置（不入库） | `.deploy.env` |
 
@@ -98,7 +98,7 @@ npm run check:docs    # 文档的机械检查：链接、固定三节、保密�
 | 主题 | 文档 | 回答什么 |
 |---|---|---|
 | 总览 | [评审导读](docs/README.md) · [交付清单](docs/deliverables.md) · [交付说明](docs/delivery-note.md) | 从哪读起、交付了什么、每样怎样算完成 |
-| 产品 | [产品设计](docs/design/product-design.md) · [用例](docs/design/use-cases.md) · [与 Atoms 的对照](docs/design/atoms-feature-comparison.md) | 定位与边界、典型路径、68 条特性逐条对照 |
+| 产品 | [产品设计](docs/design/product-design.md) · [用例](docs/design/use-cases.md) · [与 Atoms 的对照](docs/competitive/atoms-feature-comparison.md) | 定位与边界、典型路径、68 条特性逐条对照 |
 | 界面 | [界面设计](docs/design/ui-design.md) · [每轮正交选项](docs/design/round-options-design.md) | 逐屏规格与检查点、先计划 × 两路的四组合 |
 | 智能体 | [团队研讨 PRD](docs/design/team-deliberation-prd.md) · [团队研讨架构](docs/design/team-deliberation-architecture.md) · [草稿续做与自动恢复](docs/design/draft-recovery-design.md) · [版本恢复 PRD](docs/design/version-restore-prd.md) · [导出 PRD](docs/design/export-prd.md) · [恢复与导出架构](docs/design/restore-export-architecture.md) | 双层智能体怎么研讨、不通过怎么判断与恢复、恢复/导出的语义 |
 | 平台 | [架构设计](docs/design/architecture.md) · [上限与演示数据](docs/design/limits-and-demo-data.md) · [测试方案](docs/design/test-plan.md) · [部署方案](docs/design/deployment.md) | 单进程形态、模型调用的上限与降级、怎么验证、怎么跑起来 |

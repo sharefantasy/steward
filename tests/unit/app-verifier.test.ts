@@ -54,16 +54,16 @@ function harness(plan: VerificationPlan, putMs = 30, fault: { silent?: boolean; 
   let appSeq = 0
   const toVerifier = (data: unknown) => ({ source: win, data }) as MessageEvent
   const win = {
-    postMessage(msg: { atoms?: string; id?: number }) {
-      if (msg.atoms !== 'run') return
+    postMessage(msg: { steward?: string; id?: number }) {
+      if (msg.steward !== 'run') return
       state.runAt = Date.now()
       setTimeout(() => {
         appSeq += 1
-        verifier.handleMessage(toVerifier({ atoms: 'set', id: appSeq, key: 'todos', value: '["写周报"]', scope: 'verify' }))
+        verifier.handleMessage(toVerifier({ steward: 'set', id: appSeq, key: 'todos', value: '["写周报"]', scope: 'verify' }))
       }, 2)
       // silent：沙箱收到动作后永远不回结果（卡死的应用）
       if (fault.silent) return
-      setTimeout(() => verifier.handleMessage(toVerifier({ atoms: 'result', id: msg.id, ok: true, errors: [] })), 5)
+      setTimeout(() => verifier.handleMessage(toVerifier({ steward: 'result', id: msg.id, ok: true, errors: [] })), 5)
     },
   }
   const frame = {
@@ -74,9 +74,9 @@ function harness(plan: VerificationPlan, putMs = 30, fault: { silent?: boolean; 
       state.loads += 1
       setTimeout(() => {
         appSeq += 1
-        verifier.handleMessage(toVerifier({ atoms: 'get', id: appSeq, key: 'todos', scope: 'verify' }))
+        verifier.handleMessage(toVerifier({ steward: 'get', id: appSeq, key: 'todos', scope: 'verify' }))
       }, 5)
-      setTimeout(() => verifier.handleMessage(toVerifier({ atoms: 'ready' })), 10)
+      setTimeout(() => verifier.handleMessage(toVerifier({ steward: 'ready' })), 10)
       // unmountAfterReady：页面就绪、安定下来之前，沙箱被卸载（预览被切走）
       if (fault.unmountAfterReady) {
         setTimeout(() => {

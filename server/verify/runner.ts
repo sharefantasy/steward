@@ -124,7 +124,7 @@ export function createVerifyRunner(deps: VerifyRunnerDeps, opts: VerifyOptions):
     // 内存路由：宿主页与产物从进程内回填，其余请求一律拒绝——网络隔离是结构性的，不靠配置
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url())
-      if (url.origin !== 'http://atoms.verify') {
+      if (url.origin !== 'http://steward.verify') {
         void route.abort()
         return
       }
@@ -159,7 +159,7 @@ export function createVerifyRunner(deps: VerifyRunnerDeps, opts: VerifyOptions):
         return null
       }
       // 存储桥：与客户端通道同一个前缀口径，写落在平台应用数据里，快照注入由产物组合完成
-      const m = msg.msg as { atoms: 'get' | 'set' | 'del'; id: number; key: string; value?: string; scope?: string }
+      const m = msg.msg as { steward: 'get' | 'set' | 'del'; id: number; key: string; value?: string; scope?: string }
       const key = scopedKey(m.scope, m.key)
       storageInFlight += 1
       lastStorageAt = Date.now()
@@ -167,27 +167,27 @@ export function createVerifyRunner(deps: VerifyRunnerDeps, opts: VerifyOptions):
         storageInFlight -= 1
         lastStorageAt = Date.now()
       }
-      if (m.atoms === 'get') {
+      if (m.steward === 'get') {
         return deps
           .getAppData(target.projectId, key)
           .then((value) => {
             done()
-            return { atoms: 'value', id: m.id, value }
+            return { steward: 'value', id: m.id, value }
           })
           .catch((err: unknown) => {
             done()
-            return { atoms: 'value', id: m.id, value: null, error: errorText(err) }
+            return { steward: 'value', id: m.id, value: null, error: errorText(err) }
           })
       }
-      const op: Promise<void> = m.atoms === 'set' ? deps.setAppData(target.projectId, key, m.value ?? '') : deps.deleteAppData(target.projectId, { key })
+      const op: Promise<void> = m.steward === 'set' ? deps.setAppData(target.projectId, key, m.value ?? '') : deps.deleteAppData(target.projectId, { key })
       return op
         .then(() => {
           done()
-          return { atoms: 'saved', id: m.id, ok: true }
+          return { steward: 'saved', id: m.id, ok: true }
         })
         .catch((err: unknown) => {
           done()
-          return { atoms: 'saved', id: m.id, ok: false, error: errorText(err) }
+          return { steward: 'saved', id: m.id, ok: false, error: errorText(err) }
         })
     })
 
@@ -213,10 +213,10 @@ export function createVerifyRunner(deps: VerifyRunnerDeps, opts: VerifyOptions):
       const found = await deps.readArtifactHtml(target.projectId, target.artifactRef, 'verify')
       if (!found) throw new Error('产物不存在，无法装载验证')
       artifactHtml = found.html
-      if (page.url() !== 'http://atoms.verify/host.html') await page.goto('http://atoms.verify/host.html')
-      else await page.evaluate(() => (globalThis as unknown as { __atomsReload: () => void }).__atomsReload())
+      if (page.url() !== 'http://steward.verify/host.html') await page.goto('http://steward.verify/host.html')
+      else await page.evaluate(() => (globalThis as unknown as { __stewardReload: () => void }).__stewardReload())
       try {
-        await page.waitForFunction(() => (globalThis as unknown as { __atomsReady?: boolean }).__atomsReady === true, null, { timeout: opts.pageTimeoutMs })
+        await page.waitForFunction(() => (globalThis as unknown as { __stewardReady?: boolean }).__stewardReady === true, null, { timeout: opts.pageTimeoutMs })
       } catch {
         return false
       }
@@ -231,7 +231,7 @@ export function createVerifyRunner(deps: VerifyRunnerDeps, opts: VerifyOptions):
           return
         }
         void page
-          .evaluate((s) => (globalThis as unknown as { __atomsRun: (steps: unknown[]) => number }).__atomsRun(s), steps)
+          .evaluate((s) => (globalThis as unknown as { __stewardRun: (steps: unknown[]) => number }).__stewardRun(s), steps)
           .then((id) => {
             const timer = setTimeout(() => {
               runWaiters.delete(Number(id))

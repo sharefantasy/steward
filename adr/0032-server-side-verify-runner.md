@@ -38,7 +38,7 @@ body_digest_at_accepted: null
 
 ## 被否候选
 
-- 候选：jsdom / happy-dom 等纯 JS DOM 实现——部分 DOM 覆盖，复刻环境必有保真债，与 `__atomsResolve` 同类；误判换个马甲回来。否。
+- 候选：jsdom / happy-dom 等纯 JS DOM 实现——部分 DOM 覆盖，复刻环境必有保真债，与 `__stewardResolve` 同类；误判换个马甲回来。否。
 - 候选：WebKit / Firefox 无头内核——判罚引擎与用户预览（Chromium）分歧，判责一致性受损。否。
 - 候选：远程浏览器服务——把生成代码送出机器，可用性外挂第三方，与自包含定位冲突。否。
 - 候选：每轮验证一台 microVM——隔离强度远超威胁模型（防的是模型代码碰服务端特权，不是防逃逸专家），复杂度不成比例。否。

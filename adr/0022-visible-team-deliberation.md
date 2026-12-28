@@ -15,7 +15,7 @@ evidence_refs:
     note: "§1.3 定位与更正，§4 团队，§5 体验规格，§6 如实，§7 与现行设计的关系，§8 成功判据，§9 分批交付"
   - path: docs/design/product-design.md
     note: "§5.2 的产品化取舍（多角色专家团队：写的是不做），§8 范围边界，§12 有意简化，§3.4 体验目标里的过程可见"
-  - path: docs/design/atoms-feature-comparison.md
+  - path: docs/competitive/atoms-feature-comparison.md
     note: "§2.3 工程师模式 / 团队模式、八个专家角色与 @（两行都写的是不做），§2.4 智能体身份标签"
   - path: AGENTS.md
     note: "§2 的不做清单（全角色智能体团队）与优先级"

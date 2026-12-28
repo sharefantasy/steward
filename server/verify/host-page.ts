@@ -12,26 +12,26 @@ export const VERIFY_HOST_PAGE = `<!doctype html>
 (function () {
   'use strict';
   var iframe = document.getElementById('f');
-  window.__atomsReady = false;
+  window.__stewardReady = false;
   window.addEventListener('message', function (ev) {
     if (ev.source !== iframe.contentWindow) return;
     var msg = ev.data;
-    if (!msg || typeof msg !== 'object' || typeof msg.atoms !== 'string') return;
-    if (msg.atoms === 'ready') { window.__atomsReady = true; return; }
-    if (msg.atoms === 'result') { void window.__hostRpc({ kind: 'result', msg: msg }); return; }
-    if (msg.atoms === 'get' || msg.atoms === 'set' || msg.atoms === 'del') {
+    if (!msg || typeof msg !== 'object' || typeof msg.steward !== 'string') return;
+    if (msg.steward === 'ready') { window.__stewardReady = true; return; }
+    if (msg.steward === 'result') { void window.__hostRpc({ kind: 'result', msg: msg }); return; }
+    if (msg.steward === 'get' || msg.steward === 'set' || msg.steward === 'del') {
       void window.__hostRpc({ kind: 'storage', msg: msg }).then(function (rep) {
         if (rep) iframe.contentWindow.postMessage(rep, '*');
       }, function () { /* 桥挂了就让沙箱按 10 秒超时自处 */ });
     }
   });
-  window.__atomsRun = function (steps) {
-    var id = (window.__atomsSeq = (window.__atomsSeq || 0) + 1);
-    iframe.contentWindow.postMessage({ atoms: 'run', id: id, steps: steps }, '*');
+  window.__stewardRun = function (steps) {
+    var id = (window.__stewardSeq = (window.__stewardSeq || 0) + 1);
+    iframe.contentWindow.postMessage({ steward: 'run', id: id, steps: steps }, '*');
     return id;
   };
-  window.__atomsReload = function () {
-    window.__atomsReady = false;
+  window.__stewardReload = function () {
+    window.__stewardReady = false;
     iframe.src = '/artifact.html?_t=' + Date.now();
   };
 })();

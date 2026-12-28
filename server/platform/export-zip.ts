@@ -102,7 +102,7 @@ export function assembleExportProject(artifact: ReactArtifact, projectName: stri
   for (const [path, content] of Object.entries(artifact.files)) {
     entries.push({ path, data: path === 'index.html' ? indexHtml : content })
   }
-  const safeName = projectName.replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'atoms-app'
+  const safeName = projectName.replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '') || 'steward-app'
   entries.push({
     path: 'package.json',
     data: [
@@ -137,7 +137,7 @@ export function assembleExportProject(artifact: ReactArtifact, projectName: stri
     data: [
       `# ${projectName}`,
       '',
-      '由 Atoms Demo 导出的 React 工程。本地运行：',
+      '由 Steward 导出的 React 工程。本地运行：',
       '',
       '```bash',
       'npm install',

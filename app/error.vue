@@ -6,7 +6,7 @@ const props = defineProps<{ error: NuxtError }>()
 
 const lang = ref<'zh' | 'en'>('zh')
 onMounted(() => {
-  lang.value = localStorage.getItem('atoms.lang') === 'en' ? 'en' : 'zh'
+  lang.value = localStorage.getItem('steward.lang') === 'en' ? 'en' : 'zh'
 })
 
 const copy = computed(() => {
