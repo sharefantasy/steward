@@ -312,7 +312,7 @@ flowchart TD
 | `engineer-code.md`、`engineer-patch.md`、`engineer-repair-patch.md`、`engineer-repair-full.md` | Dave · 写代码、补丁、修复（有代码就打补丁、没有代码就整份重写，各一份） | 原来的提示词（第 8 批迁入） |
 | `rules/json.md`、`rules/selector.md`、`rules/check-format.md`、`rules/artifact.md`、`rules/assembly.md` | 五段共用的规则 | 前四段是原来的四个常量（第 8 批迁入）；最后一段是汇总的约定（第 1 批新写） |
 
-【事实】设计初稿里写作 `main-triage.md` 与 `engineer-repair.md`；实现时按两种修复方式拆成两份，文件名以这张表为准。一共十二份提示词、五段规则。
+【事实】设计初稿里写作 `main-triage.md` 与 `engineer-repair.md`；实现时按两种修复方式拆成两份，文件名以这张表为准。一共十三份提示词（2026-12-19 增补恢复轮路由的 main-route）、五段规则。
 
 加载器很小：每份文件一个显式的导入，路径写死，打包时就被解析，没有"运行时找不到文件"这一回事。
 

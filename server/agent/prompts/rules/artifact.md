@@ -5,6 +5,6 @@
 - index.html 是 vite 标准形态：包含 <div id="root"></div> 与 <script type="module" src="/src/main.jsx"></script>；样式不起外链，全部写在 .css 文件里由组件 import。
 - 可交互元素都加 data-test 属性（如 data-test="add-button"），验证会用它定位；列表项这类重复元素用同一个 data-test（如 data-test="todo-item"），状态差异用 class 或别的属性表达——data-test 不随状态变化，改名会让验证项找不到元素。
 - 输入框里按回车要生效，就监听 keydown（e.key === 'Enter'）并调用添加逻辑：验证时派发的是键盘事件，不会触发浏览器对表单的隐式提交。
-- 需要保存的数据用 localStorage 存取：localStorage.getItem('key') / localStorage.setItem('key', JSON.stringify(value))；平台保证刷新后还在（预览里有垫实现）。key 用有含义的名字。不要用 sessionStorage 或 indexedDB。
+- 需要保存的数据用 localStorage 存取：localStorage.getItem('key') / localStorage.setItem('key', JSON.stringify(value))；平台保证刷新后还在（预览里有垫实现）。key 用有含义的名字。不要用 sessionStorage 或 indexedDB。写入的时机跟着变更走：每次增删改都在同一个事件处理函数里把新状态同步写入（写完整的结果，不是只写变化的一条）；初始化时读取一次（try/catch JSON.parse，失败或没有就当空）。不要把唯一的写入放在 useEffect 里——依赖不全或时序不对，刷新后数据就丢了。
 - 不引用任何外部资源（不出现 http://、https://、// 开头的地址，不用 <script src>、<link href>）；图片用内联的 SVG 或 CSS 图形代替。
 - 尽量小、尽量简单，但交互必须真实可用；拆文件按职责（组件、样式），不要一个文件塞全部。

@@ -14,6 +14,7 @@ const SAMPLES: Record<PromptFile, Record<string, string>> = {
   'engineer-patch': {},
   'engineer-repair-patch': { reminder: '' },
   'engineer-repair-full': { reminder: '' },
+  'main-route': {},
   product: {},
   design: {},
   verifier: {},
@@ -24,8 +25,8 @@ const FILES = Object.keys(SAMPLES) as PromptFile[]
 const RULES: RuleFile[] = ['assembly', 'artifact', 'check-format', 'json', 'selector']
 
 describe('提示词文件：每次调用一个文件（ADR-0023）', () => {
-  it('十二份文件都能用样例值渲染，渲染后不留花括号占位符', () => {
-    expect(FILES).toHaveLength(12)
+  it('十三份文件都能用样例值渲染，渲染后不留花括号占位符', () => {
+    expect(FILES).toHaveLength(13)
     for (const file of FILES) {
       const text = renderPrompt(file, sample(file))
       expect(text, file).not.toContain('{{')
